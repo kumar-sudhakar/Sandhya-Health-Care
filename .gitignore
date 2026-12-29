@@ -1,9 +1,9 @@
-# Dependencies
-node_modules/
-
 # Environment variables
 .env
 .env.*
+
+# Dependencies
+node_modules/
 
 # Build files
 dist/
@@ -11,6 +11,6 @@ dist/
 # Logs
 *.log
 
-# Operating system
+# OS files
 .DS_Store
 Thumbs.db
