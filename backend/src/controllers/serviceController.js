@@ -1,7 +1,8 @@
 
+const mongoose = require("mongoose");
 const Service = require("../models/serviceModel");
 
-// Get all active services
+// GET all active services
 const getServices = async (req, res) => {
     try {
         const services = await Service.find({ isActive: true });
@@ -12,6 +13,8 @@ const getServices = async (req, res) => {
             services,
         });
     } catch (error) {
+        console.error("Get services error:", error.message);
+
         res.status(500).json({
             success: false,
             message: "Failed to fetch services",
@@ -19,4 +22,121 @@ const getServices = async (req, res) => {
     }
 };
 
-module.exports = { getServices };
+// POST create a new service
+const createService = async (req, res) => {
+    try {
+        const { name, description, category, image } = req.body;
+
+        if (!name || !description || !category) {
+            return res.status(400).json({
+                success: false,
+                message: "Name, description and category are required",
+            });
+        }
+
+        if (
+            typeof name !== "string" ||
+            typeof description !== "string" ||
+            typeof category !== "string" ||
+            (image !== undefined && typeof image !== "string")
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid field types",
+            });
+        }
+
+        const service = await Service.create({
+            name: name.trim(),
+            description: description.trim(),
+            category: category.trim(),
+            image: image?.trim() || "",
+        });
+
+        res.status(201).json({
+            success: true,
+            message: "Service created successfully",
+            service,
+        });
+
+    } catch (error) {
+        console.error("Create service error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Failed to create service",
+        });
+    }
+};
+
+// PUT update an existing service
+const updateService = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name, description, category, image } = req.body;
+
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid service ID",
+            });
+        }
+
+        const updates = {};
+
+        if (name !== undefined) updates.name = name.trim();
+        if (description !== undefined) updates.description = description.trim();
+        if (category !== undefined) updates.category = category.trim();
+        if (image !== undefined) updates.image = image.trim();
+
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide at least one field to update",
+            });
+        }
+
+        if (Object.values(updates).some(value => !value)) {
+            return res.status(400).json({
+                success: false,
+                message: "Fields cannot be empty",
+            });
+        }
+
+        const service = await Service.findByIdAndUpdate(
+            id,
+            updates,
+            {
+                new: true,
+                runValidators: true,
+            }
+        );
+
+        if (!service) {
+            return res.status(404).json({
+                success: false,
+                message: "Service not found",
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            message: "Service updated successfully",
+            service,
+        });
+
+    } catch (error) {
+        console.error("Update service error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Failed to update service",
+        });
+    }
+};
+
+module.exports = {
+    getServices,
+    createService,
+    updateService,
+};
