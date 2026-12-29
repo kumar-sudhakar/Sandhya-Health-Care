@@ -135,8 +135,50 @@ const updateService = async (req, res) => {
     }
 };
 
+// DELETE a service (Soft Delete)
+const deleteService = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        // Validate MongoDB ID
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid service ID",
+            });
+        }
+
+        // Find service and mark it inactive
+        const service = await Service.findByIdAndUpdate(
+            id,
+            { isActive: false },
+            { new: true }
+        );
+
+        if (!service) {
+            return res.status(404).json({
+                success: false,
+                message: "Service not found",
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            message: "Service deleted successfully",
+            service,
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Failed to delete service",
+        });
+    }
+};
+
 module.exports = {
     getServices,
     createService,
     updateService,
+    deleteService,
 };
