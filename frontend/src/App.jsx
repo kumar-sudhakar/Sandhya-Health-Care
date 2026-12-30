@@ -1,8 +1,24 @@
+
 import { useEffect, useState } from "react";
+import {
+    BrowserRouter,
+    Routes,
+    Route,
+    Navigate,
+} from "react-router-dom";
 import { Menu, X } from "lucide-react";
+
 import API from "./services/api";
 
-function App() {
+import AdminLogin from "./pages/admin/AdminLogin";
+import AdminLayout from "./components/admin/AdminLayout";
+import Dashboard from "./pages/admin/Dashboard";
+
+// ========================================
+// PUBLIC WEBSITE
+// ========================================
+
+function HomePage() {
     const [services, setServices] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -12,7 +28,7 @@ function App() {
         const fetchServices = async () => {
             try {
                 const response = await API.get("/api/services");
-                setServices(response.data.services);
+                setServices(response.data.services || []);
             } catch (error) {
                 console.error("Failed to fetch services:", error);
                 setError("Unable to load services. Please try again later.");
@@ -28,104 +44,100 @@ function App() {
         <div className="min-h-screen bg-slate-50 text-slate-800">
 
             {/* NAVBAR */}
-          
-<header className="bg-white shadow-sm sticky top-0 z-50">
-    <nav className="max-w-7xl mx-auto px-6 py-5 flex justify-between items-center">
+            <header className="bg-white shadow-sm sticky top-0 z-50">
+                <nav className="max-w-7xl mx-auto px-6 py-5 flex justify-between items-center">
 
-        {/* LOGO */}
-        <a href="#home" className="shrink-0">
-            <h1 className="text-xl md:text-2xl font-bold text-teal-700">
-                Sandhya Health Care
-            </h1>
-            <p className="text-xs text-slate-500">
-                Care at Your Doorstep
-            </p>
-        </a>
+                    {/* LOGO */}
+                    <a href="#home" className="shrink-0">
+                        <h1 className="text-xl md:text-2xl font-bold text-teal-700">
+                            Sandhya Health Care
+                        </h1>
+                        <p className="text-xs text-slate-500">
+                            Care at Your Doorstep
+                        </p>
+                    </a>
 
-        {/* DESKTOP NAVIGATION */}
-        <div className="hidden md:flex items-center gap-8">
-            <a href="#home" className="hover:text-teal-600 transition">
-                Home
-            </a>
-            <a href="#services" className="hover:text-teal-600 transition">
-                Services
-            </a>
-            <a href="#about" className="hover:text-teal-600 transition">
-                About
-            </a>
-            <a href="#contact" className="hover:text-teal-600 transition">
-                Contact
-            </a>
-        </div>
+                    {/* DESKTOP NAVIGATION */}
+                    <div className="hidden md:flex items-center gap-8">
+                        <a href="#home" className="hover:text-teal-600 transition">
+                            Home
+                        </a>
+                        <a href="#services" className="hover:text-teal-600 transition">
+                            Services
+                        </a>
+                        <a href="#about" className="hover:text-teal-600 transition">
+                            About
+                        </a>
+                        <a href="#contact" className="hover:text-teal-600 transition">
+                            Contact
+                        </a>
+                    </div>
 
-        {/* DESKTOP BUTTON */}
-        <a
-            href="#services"
-            className="hidden md:inline-block bg-teal-600 text-white px-5 py-2.5 rounded-lg hover:bg-teal-700 transition"
-        >
-            Book a Service
-        </a>
+                    {/* DESKTOP BUTTON */}
+                    <a
+                        href="#services"
+                        className="hidden md:inline-block bg-teal-600 text-white px-5 py-2.5 rounded-lg hover:bg-teal-700 transition"
+                    >
+                        Book a Service
+                    </a>
 
-        {/* MOBILE MENU BUTTON */}
-        <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden text-teal-700 p-2"
-            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileMenuOpen}
-        >
-            {mobileMenuOpen ? <X size={28} /> : <Menu size={28} />}
-        </button>
+                    {/* MOBILE MENU BUTTON */}
+                    <button
+                        onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                        className="md:hidden text-teal-700 p-2"
+                        aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+                        aria-expanded={mobileMenuOpen}
+                    >
+                        {mobileMenuOpen ? <X size={28} /> : <Menu size={28} />}
+                    </button>
+                </nav>
 
-    </nav>
+                {/* MOBILE NAVIGATION */}
+                {mobileMenuOpen && (
+                    <div className="md:hidden bg-white border-t border-slate-100 px-6 py-5 space-y-5">
 
-    {/* MOBILE NAVIGATION */}
-    {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-t border-slate-100 px-6 py-5 space-y-5">
+                        <a
+                            href="#home"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="block hover:text-teal-600"
+                        >
+                            Home
+                        </a>
 
-            <a
-                href="#home"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block hover:text-teal-600"
-            >
-                Home
-            </a>
+                        <a
+                            href="#services"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="block hover:text-teal-600"
+                        >
+                            Services
+                        </a>
 
-            <a
-                href="#services"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block hover:text-teal-600"
-            >
-                Services
-            </a>
+                        <a
+                            href="#about"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="block hover:text-teal-600"
+                        >
+                            About
+                        </a>
 
-            <a
-                href="#about"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block hover:text-teal-600"
-            >
-                About
-            </a>
+                        <a
+                            href="#contact"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="block hover:text-teal-600"
+                        >
+                            Contact
+                        </a>
 
-            <a
-                href="#contact"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block hover:text-teal-600"
-            >
-                Contact
-            </a>
-
-            <a
-                href="#services"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block text-center bg-teal-600 text-white px-5 py-3 rounded-lg hover:bg-teal-700 transition"
-            >
-                Book a Service
-            </a>
-
-        </div>
-    )}
-</header>
-
+                        <a
+                            href="#services"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="block text-center bg-teal-600 text-white px-5 py-3 rounded-lg hover:bg-teal-700 transition"
+                        >
+                            Book a Service
+                        </a>
+                    </div>
+                )}
+            </header>
 
             {/* HERO SECTION */}
             <section
@@ -134,6 +146,7 @@ function App() {
             >
                 <div className="max-w-7xl mx-auto px-6 py-24 md:py-32">
                     <div className="max-w-2xl">
+
                         <p className="text-teal-200 font-semibold mb-4">
                             HOME HEALTHCARE SERVICES
                         </p>
@@ -159,6 +172,7 @@ function App() {
 
             {/* SERVICES SECTION */}
             <section id="services" className="max-w-7xl mx-auto px-6 py-20">
+
                 <div className="text-center mb-12">
                     <p className="text-teal-600 font-semibold mb-2">
                         WHAT WE OFFER
@@ -233,6 +247,7 @@ function App() {
             {/* ABOUT SECTION */}
             <section id="about" className="bg-white py-20">
                 <div className="max-w-5xl mx-auto px-6 text-center">
+
                     <p className="text-teal-600 font-semibold mb-3">
                         ABOUT US
                     </p>
@@ -253,6 +268,7 @@ function App() {
             {/* CONTACT SECTION */}
             <section id="contact" className="bg-teal-800 text-white py-16">
                 <div className="max-w-5xl mx-auto px-6 text-center">
+
                     <h2 className="text-3xl font-bold mb-4">
                         Need Healthcare Support at Home?
                     </h2>
@@ -281,6 +297,37 @@ function App() {
             </footer>
 
         </div>
+    );
+}
+
+// ========================================
+// MAIN APP WITH ROUTING
+// ========================================
+
+function App() {
+    return (
+        <BrowserRouter>
+            <Routes>
+
+                {/* PUBLIC WEBSITE */}
+                <Route path="/" element={<HomePage />} />
+
+                {/* ADMIN LOGIN */}
+                <Route path="/admin/login" element={<AdminLogin />} />
+
+                {/* ADMIN DASHBOARD */}
+                <Route path="/admin" element={<AdminLayout />}>
+                    <Route path="dashboard" element={<Dashboard />} />
+                </Route>
+
+                {/* UNKNOWN ROUTES */}
+                <Route
+                    path="*"
+                    element={<Navigate to="/" replace />}
+                />
+
+            </Routes>
+        </BrowserRouter>
     );
 }
 
