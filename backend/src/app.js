@@ -1,25 +1,28 @@
-const serviceRoute = require("./routes/serviceRoute");
 
 const express = require("express");
 const cors = require("cors");
 
+const serviceRoute = require("./routes/serviceRoute");
+const bookingRoute = require("./routes/bookingRoute");
+
 const app = express();
 
-
-// Middleware
 app.use(cors());
 app.use(express.json());
+
+// API routes
 app.use("/api/services", serviceRoute);
-// Test route
+app.use("/api/bookings", bookingRoute);
+
+// Health check
 app.get("/", (req, res) => {
     res.send("Sandhya Health Care API is running!");
 });
 
-// Health-check route
 app.get("/api/health", (req, res) => {
     res.status(200).json({
         success: true,
-        message: "Backend is working successfully"
+        message: "Backend is working successfully",
     });
 });
 
