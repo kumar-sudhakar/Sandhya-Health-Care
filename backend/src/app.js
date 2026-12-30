@@ -4,6 +4,7 @@ const cors = require("cors");
 
 const serviceRoute = require("./routes/serviceRoute");
 const bookingRoute = require("./routes/bookingRoute");
+const adminRoute = require("./routes/adminRoute");
 
 const app = express();
 
@@ -13,6 +14,7 @@ app.use(express.json());
 // API routes
 app.use("/api/services", serviceRoute);
 app.use("/api/bookings", bookingRoute);
+app.use("/api/admin", adminRoute);
 
 // Health check
 app.get("/", (req, res) => {
