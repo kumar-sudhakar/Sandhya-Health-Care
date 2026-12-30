@@ -69,6 +69,7 @@ const createService = async (req, res) => {
     }
 };
 
+
 // PUT update an existing service
 const updateService = async (req, res) => {
     try {
@@ -84,22 +85,56 @@ const updateService = async (req, res) => {
 
         const updates = {};
 
-        if (name !== undefined) updates.name = name.trim();
-        if (description !== undefined) updates.description = description.trim();
-        if (category !== undefined) updates.category = category.trim();
-        if (image !== undefined) updates.image = image.trim();
+        // Validate and prepare required fields
+        if (name !== undefined) {
+            if (typeof name !== "string" || !name.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Service name cannot be empty",
+                });
+            }
+
+            updates.name = name.trim();
+        }
+
+        if (description !== undefined) {
+            if (typeof description !== "string" || !description.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Description cannot be empty",
+                });
+            }
+
+            updates.description = description.trim();
+        }
+
+        if (category !== undefined) {
+            if (typeof category !== "string" || !category.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Category cannot be empty",
+                });
+            }
+
+            updates.category = category.trim();
+        }
+
+        // Image is optional, so an empty string is allowed
+        if (image !== undefined) {
+            if (typeof image !== "string") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid image URL",
+                });
+            }
+
+            updates.image = image.trim();
+        }
 
         if (Object.keys(updates).length === 0) {
             return res.status(400).json({
                 success: false,
                 message: "Please provide at least one field to update",
-            });
-        }
-
-        if (Object.values(updates).some(value => !value)) {
-            return res.status(400).json({
-                success: false,
-                message: "Fields cannot be empty",
             });
         }
 
@@ -134,6 +169,7 @@ const updateService = async (req, res) => {
         });
     }
 };
+
 
 // DELETE a service (Soft Delete)
 const deleteService = async (req, res) => {

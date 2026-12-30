@@ -1,20 +1,156 @@
 
-import { Outlet, Navigate } from "react-router-dom";
-import AdminSidebar from "./AdminSidebar";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import {
+    LayoutDashboard,
+    CalendarDays,
+    Stethoscope,
+    LogOut,
+    Menu,
+    X,
+    HeartPulse,
+} from "lucide-react";
+import { useState } from "react";
 
 const AdminLayout = () => {
-    const token = sessionStorage.getItem("adminToken");
+    const navigate = useNavigate();
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-    if (!token) {
-        return <Navigate to="/admin/login" replace />;
-    }
+    const admin = JSON.parse(localStorage.getItem("admin") || "{}");
+
+    const handleLogout = () => {
+        localStorage.removeItem("adminToken");
+        localStorage.removeItem("admin");
+        navigate("/admin/login", { replace: true });
+    };
+
+    const navItems = [
+        {
+            name: "Dashboard",
+            path: "/admin/dashboard",
+            icon: LayoutDashboard,
+        },
+        {
+            name: "Bookings",
+            path: "/admin/bookings",
+            icon: CalendarDays,
+        },
+        {
+            name: "Services",
+            path: "/admin/services",
+            icon: Stethoscope,
+        },
+    ];
+
+    const closeMobileMenu = () => setMobileMenuOpen(false);
 
     return (
-        <div className="min-h-screen bg-slate-100 flex">
-            <AdminSidebar />
+        <div className="min-h-screen bg-slate-100 md:flex">
+            {/* Mobile Header */}
+            <header className="flex items-center justify-between bg-slate-900 p-4 text-white md:hidden">
+                <div className="flex items-center gap-2">
+                    <HeartPulse size={25} />
+                    <span className="font-bold">Sandhya Admin</span>
+                </div>
 
-            <main className="flex-1 min-w-0 p-5 md:p-8">
-                <Outlet />
+                <button
+                    onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                    aria-label="Toggle navigation"
+                >
+                    {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                </button>
+            </header>
+
+            {/* Sidebar */}
+            <aside
+                className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-slate-900 text-white transition-transform duration-300 md:static md:translate-x-0 ${
+                    mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+                }`}
+            >
+                <div className="border-b border-slate-700 p-6">
+                    <div className="flex items-center gap-3">
+                        <HeartPulse size={30} className="text-blue-400" />
+                        <div>
+                            <h1 className="font-bold">Sandhya Health Care</h1>
+                            <p className="text-xs text-slate-400">
+                                Admin Panel
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <nav className="flex-1 space-y-2 p-4">
+                    <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        Main Menu
+                    </p>
+
+                    {navItems.map((item) => {
+                        const Icon = item.icon;
+
+                        return (
+                            <NavLink
+                                key={item.path}
+                                to={item.path}
+                                end
+                                onClick={closeMobileMenu}
+                                className={({ isActive }) =>
+                                    `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${
+                                        isActive
+                                            ? "bg-blue-700 text-white"
+                                            : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                                    }`
+                                }
+                            >
+                                <Icon size={19} />
+                                {item.name}
+                            </NavLink>
+                        );
+                    })}
+                </nav>
+
+                <div className="border-t border-slate-700 p-4">
+                    <div className="mb-4 px-3">
+                        <p className="text-sm font-medium">
+                            {admin.name || "Administrator"}
+                        </p>
+                        <p className="mt-1 truncate text-xs text-slate-400">
+                            {admin.email || ""}
+                        </p>
+                    </div>
+
+                    <button
+                        onClick={handleLogout}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-red-300 transition hover:bg-slate-800"
+                    >
+                        <LogOut size={19} />
+                        Logout
+                    </button>
+                </div>
+            </aside>
+
+            {/* Mobile Sidebar Overlay */}
+            {mobileMenuOpen && (
+                <button
+                    className="fixed inset-0 z-30 bg-black/50 md:hidden"
+                    onClick={closeMobileMenu}
+                    aria-label="Close navigation"
+                />
+            )}
+
+            {/* Main Content */}
+            <main className="min-w-0 flex-1">
+                <div className="hidden items-center justify-between border-b border-slate-200 bg-white px-8 py-5 md:flex">
+                    <h2 className="text-lg font-semibold text-slate-800">
+                        Admin Dashboard
+                    </h2>
+
+                    <span className="text-sm text-slate-500">
+                        Sandhya Health Care Private Limited
+                    </span>
+                </div>
+
+                <div className="p-4 sm:p-6 lg:p-8">
+                    <Outlet />
+                </div>
             </main>
         </div>
     );
