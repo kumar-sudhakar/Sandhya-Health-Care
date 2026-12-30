@@ -122,6 +122,146 @@ const createBooking = async (req, res) => {
     }
 };
 
+// Get all bookings (Admin)
+const getAllBookings = async (req, res) => {
+    try {
+        const bookings = await Booking.find()
+            .populate("service", "name category")
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            count: bookings.length,
+            bookings,
+        });
+    } catch (error) {
+        console.error("Get all bookings error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch bookings.",
+        });
+    }
+};
+
+// Get a single booking by ID (Admin)
+const getBookingById = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        // Validate booking ID
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid booking ID.",
+            });
+        }
+
+        const booking = await Booking.findById(id)
+            .populate("service", "name category");
+
+        if (!booking) {
+            return res.status(404).json({
+                success: false,
+                message: "Booking not found.",
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            booking,
+        });
+    } catch (error) {
+        console.error("Get booking by ID error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch booking details.",
+        });
+    }
+};
+
+
+// Update booking status (Admin)
+const updateBookingStatus = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { status, finalPrice } = req.body;
+
+        // Validate booking ID
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid booking ID.",
+            });
+        }
+
+        // Validate status
+        if (!["Approved", "Rejected"].includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Status must be Approved or Rejected.",
+            });
+        }
+
+        // Validate final price if provided
+        if (finalPrice !== undefined) {
+            if (
+                typeof finalPrice !== "number" ||
+                !Number.isFinite(finalPrice) ||
+                finalPrice < 0
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Final price must be a valid non-negative number.",
+                });
+            }
+        }
+
+        const booking = await Booking.findById(id);
+
+        if (!booking) {
+            return res.status(404).json({
+                success: false,
+                message: "Booking not found.",
+            });
+        }
+
+        // Only Pending bookings can be reviewed
+        if (booking.status !== "Pending") {
+            return res.status(400).json({
+                success: false,
+                message: "Only pending bookings can be updated.",
+            });
+        }
+
+        booking.status = status;
+
+        if (finalPrice !== undefined && status === "Approved") {
+            booking.finalPrice = finalPrice;
+        }
+
+        await booking.save();
+
+        return res.status(200).json({
+            success: true,
+            message: `Booking ${status.toLowerCase()} successfully.`,
+            booking,
+        });
+    } catch (error) {
+        console.error("Update booking status error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to update booking status.",
+        });
+    }
+};
+
+
 module.exports = {
     createBooking,
+    getAllBookings,
+    getBookingById,
+    updateBookingStatus,
 };

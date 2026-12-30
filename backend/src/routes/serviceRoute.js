@@ -8,16 +8,14 @@ const {
     deleteService,
 } = require("../controllers/serviceController");
 
-// GET all active services
+const adminAuth = require("../middleware/adminAuth");
+
+// GET all active services (Public)
 router.get("/", getServices);
 
-// CREATE a new service
-router.post("/", createService);
-
-// UPDATE a service
-router.put("/:id", updateService);
-
-// SOFT DELETE a service
-router.delete("/:id", deleteService);
+// Admin-only routes
+router.post("/", adminAuth, createService);
+router.put("/:id", adminAuth, updateService);
+router.delete("/:id", adminAuth, deleteService);
 
 module.exports = router;
