@@ -3,7 +3,6 @@ const jwt = require("jsonwebtoken");
 const Admin = require("../models/adminModel");
 
 const adminAuth = async (req, res, next) => {
-    // Read Authorization header
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -13,10 +12,8 @@ const adminAuth = async (req, res, next) => {
         });
     }
 
-    // Extract token
     const token = authHeader.split(" ")[1];
 
-    // Verify JWT
     let decoded;
 
     try {
@@ -28,27 +25,36 @@ const adminAuth = async (req, res, next) => {
         });
     }
 
-    // Check admin role
-    if (decoded.role !== "admin" || !decoded.id) {
-        return res.status(403).json({
+    if (!decoded.id) {
+        return res.status(401).json({
             success: false,
-            message: "Access denied. Admin privileges required.",
+            message: "Invalid authentication token.",
         });
     }
 
     try {
-        // Verify admin still exists in MongoDB
-        const admin = await Admin.findById(decoded.id).select("_id role");
+        // Always fetch the latest account and permissions from MongoDB.
+        const admin = await Admin.findById(decoded.id).select(
+            "_id name email role permissions isActive"
+        );
 
-        if (!admin || admin.role !== "admin") {
-            return res.status(403).json({
+        if (!admin) {
+            return res.status(401).json({
                 success: false,
-                message: "Access denied. Admin account not found or unauthorized.",
+                message: "Admin account not found.",
             });
         }
 
-        // Attach verified admin ID to request
+        if (!admin.isActive) {
+            return res.status(403).json({
+                success: false,
+                message: "Your admin account has been deactivated.",
+            });
+        }
+
+        // Attach the verified account to the request.
         req.adminId = admin._id.toString();
+        req.admin = admin;
 
         next();
     } catch (error) {
@@ -59,6 +65,38 @@ const adminAuth = async (req, res, next) => {
             message: "Unable to verify admin account.",
         });
     }
+};
+
+// Middleware factory for checking granular permissions.
+// Super Admin automatically has access to every permission.
+adminAuth.requirePermission = (...requiredPermissions) => {
+    return (req, res, next) => {
+        if (!req.admin) {
+            return res.status(401).json({
+                success: false,
+                message: "Authentication required.",
+            });
+        }
+
+        if (req.admin.role === "super_admin") {
+            return next();
+        }
+
+        const adminPermissions = req.admin.permissions || [];
+
+        const hasAllPermissions = requiredPermissions.every(
+            (permission) => adminPermissions.includes(permission)
+        );
+
+        if (!hasAllPermissions) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You do not have the required permissions.",
+            });
+        }
+
+        next();
+    };
 };
 
 module.exports = adminAuth;

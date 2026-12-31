@@ -32,9 +32,19 @@ const AdminLogin = () => {
 
             const { token, admin } = response.data;
 
-            if (!token || !admin || admin.role !== "admin") {
-                throw new Error("Invalid admin login response.");
-            }
+            const allowedRoles = [
+    "super_admin",
+    "admin",
+    "booking_manager",
+    "staff_manager",
+    "service_manager",
+    "accounts_manager",
+    "support_executive",
+];
+
+if (!token || !admin || !allowedRoles.includes(admin.role)) {
+    throw new Error("Invalid admin login response.");
+}
 
             localStorage.setItem("adminToken", token);
             localStorage.setItem("admin", JSON.stringify(admin));

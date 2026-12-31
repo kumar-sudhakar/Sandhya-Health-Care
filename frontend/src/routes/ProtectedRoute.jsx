@@ -10,10 +10,20 @@ const ProtectedRoute = () => {
         admin = JSON.parse(localStorage.getItem("admin"));
     } catch {
         localStorage.removeItem("admin");
+        localStorage.removeItem("adminToken");
     }
 
-    // Require a valid-looking token and admin role
-    if (!token || !admin || admin.role !== "admin") {
+    const allowedRoles = [
+        "super_admin",
+        "admin",
+        "booking_manager",
+        "staff_manager",
+        "service_manager",
+        "accounts_manager",
+        "support_executive",
+    ];
+
+    if (!token || !admin || !allowedRoles.includes(admin.role)) {
         return <Navigate to="/admin/login" replace />;
     }
 

@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -10,16 +11,57 @@ const {
 
 const adminAuth = require("../middleware/adminAuth");
 
-// Customer: Submit a new booking request
+// Check permission according to the requested booking status.
+const checkBookingStatusPermission = (req, res, next) => {
+    const status = req.body.status;
+
+    if (status === "Approved") {
+        return adminAuth.requirePermission("bookings.approve")(
+            req,
+            res,
+            next
+        );
+    }
+
+    if (status === "Rejected") {
+        return adminAuth.requirePermission("bookings.reject")(
+            req,
+            res,
+            next
+        );
+    }
+
+    return res.status(400).json({
+        success: false,
+        message: "Invalid booking status.",
+    });
+};
+
+// Customer: Submit a new booking request (public)
 router.post("/", createBooking);
 
-// Admin: Get all bookings
-router.get("/", adminAuth, getAllBookings);
+// Admin: View all bookings
+router.get(
+    "/",
+    adminAuth,
+    adminAuth.requirePermission("bookings.view"),
+    getAllBookings
+);
 
-// Admin: Get booking by ID
-router.get("/:id", adminAuth, getBookingById);
+// Admin: View a booking by ID
+router.get(
+    "/:id",
+    adminAuth,
+    adminAuth.requirePermission("bookings.view"),
+    getBookingById
+);
 
-// Admin: Update booking status
-router.patch("/:id/status", adminAuth, updateBookingStatus);
+// Admin: Approve or reject a booking
+router.patch(
+    "/:id/status",
+    adminAuth,
+    checkBookingStatusPermission,
+    updateBookingStatus
+);
 
 module.exports = router;

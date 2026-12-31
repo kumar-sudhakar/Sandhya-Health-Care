@@ -4,6 +4,7 @@ import {
     LayoutDashboard,
     CalendarDays,
     Stethoscope,
+    Users,
     LogOut,
     Menu,
     X,
@@ -16,6 +17,8 @@ const AdminLayout = () => {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     const admin = JSON.parse(localStorage.getItem("admin") || "{}");
+
+    const isSuperAdmin = admin.role === "super_admin";
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
@@ -39,6 +42,15 @@ const AdminLayout = () => {
             path: "/admin/services",
             icon: Stethoscope,
         },
+        ...(isSuperAdmin
+            ? [
+                  {
+                      name: "Admin Management",
+                      path: "/admin/admins",
+                      icon: Users,
+                  },
+              ]
+            : []),
     ];
 
     const closeMobileMenu = () => setMobileMenuOpen(false);
@@ -114,6 +126,9 @@ const AdminLayout = () => {
                         </p>
                         <p className="mt-1 truncate text-xs text-slate-400">
                             {admin.email || ""}
+                        </p>
+                        <p className="mt-1 text-xs capitalize text-blue-400">
+                            {admin.role?.replace("_", " ") || "Admin"}
                         </p>
                     </div>
 

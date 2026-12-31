@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -10,12 +11,31 @@ const {
 
 const adminAuth = require("../middleware/adminAuth");
 
-// GET all active services (Public)
+// Public: View active services
 router.get("/", getServices);
 
-// Admin-only routes
-router.post("/", adminAuth, createService);
-router.put("/:id", adminAuth, updateService);
-router.delete("/:id", adminAuth, deleteService);
+// Admin: Create a service
+router.post(
+    "/",
+    adminAuth,
+    adminAuth.requirePermission("services.create"),
+    createService
+);
+
+// Admin: Update a service
+router.put(
+    "/:id",
+    adminAuth,
+    adminAuth.requirePermission("services.update"),
+    updateService
+);
+
+// Admin: Delete (deactivate) a service
+router.delete(
+    "/:id",
+    adminAuth,
+    adminAuth.requirePermission("services.delete"),
+    deleteService
+);
 
 module.exports = router;

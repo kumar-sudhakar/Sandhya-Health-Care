@@ -15,6 +15,7 @@ import AdminLogin from "./pages/admin/AdminLogin";
 import Dashboard from "./pages/admin/Dashboard";
 import Bookings from "./pages/admin/Bookings";
 import Services from "./pages/admin/Services";
+import AdminManagement from "./pages/admin/AdminManagement";
 
 // Admin Components
 import AdminLayout from "./components/admin/AdminLayout";
@@ -66,6 +67,12 @@ function App() {
                         <Route
                             path="services"
                             element={<Services />}
+                        />
+
+                        {/* Admin Management */}
+                        <Route
+                            path="admins"
+                            element={<AdminManagement />}
                         />
                     </Route>
                 </Route>
