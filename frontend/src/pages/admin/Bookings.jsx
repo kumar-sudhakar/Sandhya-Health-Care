@@ -1,5 +1,7 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+
 import {
     CalendarDays,
     Clock,
@@ -12,9 +14,16 @@ import {
     IndianRupee,
     Copy,
     QrCode,
+    Search,
+    Download,
+    ChevronLeft,
+    ChevronRight,
+    Filter,
 } from "lucide-react";
 
 import API from "../../services/api";
+
+const PAGE_SIZE = 10;
 
 function Bookings() {
     const [bookings, setBookings] = useState([]);
@@ -24,11 +33,17 @@ function Bookings() {
 
     const [selectedBooking, setSelectedBooking] = useState(null);
     const [finalPrice, setFinalPrice] = useState("");
-
-    // QR Code Modal State
     const [qrDetails, setQrDetails] = useState(null);
 
-    // Fetch All Bookings
+    // Search and filters
+    const [searchTerm, setSearchTerm] = useState("");
+    const [statusFilter, setStatusFilter] = useState("All");
+    const [dateFilter, setDateFilter] = useState("");
+
+    // Pagination
+    const [currentPage, setCurrentPage] = useState(1);
+
+    // Fetch all bookings
     const fetchBookings = async () => {
         try {
             setLoading(true);
@@ -51,7 +66,33 @@ function Bookings() {
         fetchBookings();
     }, []);
 
-    // Booking Status Styling
+    // Format date for display
+    const formatDate = (date) => {
+        if (!date) return "Not available";
+
+        return new Date(date).toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+        });
+    };
+
+    // Convert date to local YYYY-MM-DD for date filtering
+    const getLocalDateValue = (date) => {
+        if (!date) return "";
+
+        const parsedDate = new Date(date);
+
+        if (Number.isNaN(parsedDate.getTime())) return "";
+
+        const year = parsedDate.getFullYear();
+        const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
+        const day = String(parsedDate.getDate()).padStart(2, "0");
+
+        return `${year}-${month}-${day}`;
+    };
+
+    // Booking status styling
     const getStatusStyle = (status) => {
         const styles = {
             Pending: "bg-amber-100 text-amber-700",
@@ -78,7 +119,130 @@ function Bookings() {
         return styles[status] || "bg-slate-100 text-slate-600";
     };
 
-    // Approve Booking and Generate QR Code
+    // Apply search and filters
+    const filteredBookings = useMemo(() => {
+        const search = searchTerm.trim().toLowerCase();
+
+        return bookings.filter((booking) => {
+            const matchesSearch =
+                !search ||
+                booking.customerName?.toLowerCase().includes(search) ||
+                booking.phone?.toLowerCase().includes(search);
+
+            const matchesStatus =
+                statusFilter === "All" ||
+                booking.status === statusFilter;
+
+            const matchesDate =
+                !dateFilter ||
+                getLocalDateValue(booking.requestedDate) === dateFilter;
+
+            return matchesSearch && matchesStatus && matchesDate;
+        });
+    }, [bookings, searchTerm, statusFilter, dateFilter]);
+
+    // Reset to page 1 when filters change
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, statusFilter, dateFilter]);
+
+    // Pagination calculations
+    const totalPages = Math.max(
+        1,
+        Math.ceil(filteredBookings.length / PAGE_SIZE)
+    );
+
+    const safeCurrentPage = Math.min(currentPage, totalPages);
+
+    const startIndex = (safeCurrentPage - 1) * PAGE_SIZE;
+
+    const paginatedBookings = filteredBookings.slice(
+        startIndex,
+        startIndex + PAGE_SIZE
+    );
+
+    // Clear all filters
+    const clearFilters = () => {
+        setSearchTerm("");
+        setStatusFilter("All");
+        setDateFilter("");
+        setCurrentPage(1);
+    };
+
+    // Export filtered bookings to Excel
+    const exportToExcel = () => {
+        if (filteredBookings.length === 0) {
+            alert("There are no bookings to export.");
+            return;
+        }
+
+        const exportData = filteredBookings.map((booking) => ({
+            "Booking ID": booking._id || "",
+            "Customer Name": booking.customerName || "",
+            "Phone Number": booking.phone || "",
+            "Email Address": booking.email || "",
+            "Service": booking.service?.name || "Service unavailable",
+            "Requested Date": formatDate(booking.requestedDate),
+            "Duration": booking.duration || "",
+            "Preferred Staff Gender":
+                booking.preferredStaffGender || "No preference",
+            "City": booking.city || "",
+            "PIN Code": booking.pincode || "",
+            "Address": booking.address || "",
+            "Patient Requirements": booking.patientRequirements || "",
+            "Booking Status": booking.status || "",
+            "Final Price (INR)": booking.finalPrice ?? "",
+            "Email Notification Status":
+                booking.emailNotificationStatus || "Not Sent",
+            "Email Sent At": booking.emailNotificationSentAt
+                ? new Date(
+                    booking.emailNotificationSentAt
+                ).toLocaleString("en-IN")
+                : "",
+            "Booking Created At": booking.createdAt
+                ? new Date(booking.createdAt).toLocaleString("en-IN")
+                : "",
+        }));
+
+        const worksheet = XLSX.utils.json_to_sheet(exportData);
+
+        worksheet["!cols"] = [
+            { wch: 26 },
+            { wch: 24 },
+            { wch: 16 },
+            { wch: 28 },
+            { wch: 22 },
+            { wch: 18 },
+            { wch: 16 },
+            { wch: 24 },
+            { wch: 18 },
+            { wch: 12 },
+            { wch: 35 },
+            { wch: 40 },
+            { wch: 16 },
+            { wch: 18 },
+            { wch: 25 },
+            { wch: 24 },
+            { wch: 24 },
+        ];
+
+        const workbook = XLSX.utils.book_new();
+
+        XLSX.utils.book_append_sheet(
+            workbook,
+            worksheet,
+            "Bookings"
+        );
+
+        const today = new Date().toISOString().slice(0, 10);
+
+        XLSX.writeFile(
+            workbook,
+            `Sandhya-Health-Care-Bookings-${today}.xlsx`
+        );
+    };
+
+    // Approve booking and generate QR code
     const handleApprove = async () => {
         if (!selectedBooking) return;
 
@@ -104,6 +268,8 @@ function Bookings() {
 
             const verification = response.data.verification;
 
+            const approvedBooking = selectedBooking;
+
             setSelectedBooking(null);
             setFinalPrice("");
 
@@ -113,8 +279,8 @@ function Bookings() {
             ) {
                 setQrDetails({
                     ...verification,
-                    bookingId: selectedBooking._id,
-                    customerName: selectedBooking.customerName,
+                    bookingId: approvedBooking._id,
+                    customerName: approvedBooking.customerName,
                 });
             } else {
                 alert(
@@ -133,7 +299,7 @@ function Bookings() {
         }
     };
 
-    // Reject Booking
+    // Reject booking
     const handleReject = async (bookingId) => {
         const confirmed = window.confirm(
             "Are you sure you want to reject this booking?"
@@ -162,18 +328,7 @@ function Bookings() {
         }
     };
 
-    // Format Date
-    const formatDate = (date) => {
-        if (!date) return "Not available";
-
-        return new Date(date).toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-        });
-    };
-
-    // Loading Screen
+    // Loading screen
     if (loading) {
         return (
             <div className="flex min-h-64 items-center justify-center">
@@ -202,7 +357,7 @@ function Bookings() {
                     </h1>
 
                     <p className="mt-1 text-sm text-slate-500">
-                        View and manage customer booking requests.
+                        View, search, filter and manage customer booking requests.
                     </p>
                 </div>
 
@@ -231,25 +386,138 @@ function Bookings() {
             )}
 
             {/* Booking Count */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="text-sm text-slate-500">
-                    Total Bookings
-                </p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <p className="text-sm text-slate-500">
+                        Total Bookings
+                    </p>
 
-                <h2 className="mt-2 text-3xl font-bold text-slate-800">
-                    {bookings.length}
-                </h2>
+                    <h2 className="mt-2 text-3xl font-bold text-slate-800">
+                        {bookings.length}
+                    </h2>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <p className="text-sm text-slate-500">
+                        Matching Bookings
+                    </p>
+
+                    <h2 className="mt-2 text-3xl font-bold text-blue-700">
+                        {filteredBookings.length}
+                    </h2>
+                </div>
             </div>
 
             {/* Bookings Table */}
             <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
-                <div className="border-b border-slate-200 px-5 py-4">
-                    <h2 className="text-lg font-semibold text-slate-800">
-                        All Booking Requests
-                    </h2>
+                {/* Table Heading */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+                    <div>
+                        <h2 className="text-lg font-semibold text-slate-800">
+                            All Booking Requests
+                        </h2>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                            Search and filter customer booking records.
+                        </p>
+                    </div>
+
+                    <button
+                        onClick={exportToExcel}
+                        disabled={filteredBookings.length === 0}
+                        className="flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        <Download size={17} />
+                        Export Excel
+                    </button>
                 </div>
 
+                {/* Search and Filters */}
+                <div className="grid grid-cols-1 gap-4 border-b border-slate-200 bg-slate-50 p-5 md:grid-cols-2 xl:grid-cols-4">
+
+                    {/* Search */}
+                    <div>
+                        <label className="mb-2 block text-xs font-semibold text-slate-600">
+                            Search Customer
+                        </label>
+
+                        <div className="relative">
+                            <Search
+                                size={17}
+                                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                            />
+
+                            <input
+                                type="text"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                placeholder="Name or phone number"
+                                className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Status Filter */}
+                    <div>
+                        <label className="mb-2 block text-xs font-semibold text-slate-600">
+                            Booking Status
+                        </label>
+
+                        <div className="relative">
+                            <Filter
+                                size={16}
+                                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                            />
+
+                            <select
+                                value={statusFilter}
+                                onChange={(e) => setStatusFilter(e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                            >
+                                <option value="All">All Statuses</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Approved">Approved</option>
+                                <option value="Rejected">Rejected</option>
+                                <option value="Confirmed">Confirmed</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Completed">Completed</option>
+                                <option value="Cancelled">Cancelled</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {/* Date Filter */}
+                    <div>
+                        <label className="mb-2 block text-xs font-semibold text-slate-600">
+                            Requested Date
+                        </label>
+
+                        <input
+                            type="date"
+                            value={dateFilter}
+                            onChange={(e) => setDateFilter(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                        />
+                    </div>
+
+                    {/* Clear Filters */}
+                    <div className="flex items-end">
+                        <button
+                            onClick={clearFilters}
+                            disabled={
+                                !searchTerm &&
+                                statusFilter === "All" &&
+                                !dateFilter
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            Clear Filters
+                        </button>
+                    </div>
+                </div>
+
+                {/* Table Content */}
                 {bookings.length === 0 ? (
                     <div className="p-10 text-center">
                         <CalendarDays
@@ -265,140 +533,220 @@ function Bookings() {
                             Customer booking requests will appear here.
                         </p>
                     </div>
+                ) : filteredBookings.length === 0 ? (
+                    <div className="p-10 text-center">
+                        <Search
+                            size={40}
+                            className="mx-auto text-slate-300"
+                        />
+
+                        <p className="mt-3 font-medium text-slate-700">
+                            No bookings match your filters
+                        </p>
+
+                        <p className="mt-1 text-sm text-slate-500">
+                            Try changing your search or filter criteria.
+                        </p>
+
+                        <button
+                            onClick={clearFilters}
+                            className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+                        >
+                            Clear Filters
+                        </button>
+                    </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[1050px] text-left text-sm">
+                    <>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[1200px] text-left text-sm">
 
-                            <thead className="bg-slate-50 text-slate-600">
-                                <tr>
-                                    <th className="px-5 py-4 font-semibold">
-                                        Customer
-                                    </th>
+                                <thead className="bg-slate-50 text-slate-600">
+                                    <tr>
+                                        <th className="px-5 py-4 font-semibold">
+                                            Customer
+                                        </th>
 
-                                    <th className="px-5 py-4 font-semibold">
-                                        Service
-                                    </th>
+                                        <th className="px-5 py-4 font-semibold">
+                                            Service
+                                        </th>
 
-                                    <th className="px-5 py-4 font-semibold">
-                                        Requested Date
-                                    </th>
+                                        <th className="px-5 py-4 font-semibold">
+                                            Requested Date
+                                        </th>
 
-                                    <th className="px-5 py-4 font-semibold">
-                                        Status
-                                    </th>
+                                        <th className="px-5 py-4 font-semibold">
+                                            Booking Status
+                                        </th>
 
-                                    <th className="px-5 py-4 font-semibold">
-                                        Final Price
-                                    </th>
+                                        <th className="px-5 py-4 font-semibold">
+                                            Final Price
+                                        </th>
 
-                                    <th className="px-5 py-4 font-semibold">
-                                        Actions
-                                    </th>
-                                </tr>
-                            </thead>
+                                        <th className="px-5 py-4 font-semibold">
+                                            Email Status
+                                        </th>
 
-                            <tbody className="divide-y divide-slate-100">
-                                {bookings.map((booking) => (
-                                    <tr key={booking._id}>
+                                        <th className="px-5 py-4 font-semibold">
+                                            Actions
+                                        </th>
+                                    </tr>
+                                </thead>
 
-                                        <td className="px-5 py-4">
-                                            <p className="font-semibold text-slate-800">
-                                                {booking.customerName}
-                                            </p>
+                                <tbody className="divide-y divide-slate-100">
+                                    {paginatedBookings.map((booking) => {
+                                        const emailStatus =
+                                            booking.emailNotificationStatus || "Not Sent";
 
-                                            <p className="mt-1 text-xs text-slate-500">
-                                                {booking.phone}
-                                            </p>
-                                        </td>
-
-                                        <td className="px-5 py-4 text-slate-600">
-                                            {booking.service?.name || "Service unavailable"}
-                                        </td>
-
-                                        <td className="px-5 py-4 text-slate-600">
-                                            {formatDate(booking.requestedDate)}
-                                        </td>
-
-                                        <td className="px-5 py-4">
-                                            <span
-                                                className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(booking.status)}`}
+                                        return (
+                                            <tr
+                                                key={booking._id}
+                                                className="hover:bg-slate-50"
                                             >
-                                                {booking.status}
-                                            </span>
-                                        </td>
+                                                <td className="px-5 py-4">
+                                                    <p className="font-semibold text-slate-800">
+                                                        {booking.customerName}
+                                                    </p>
 
-                                        <td className="px-5 py-4 text-slate-600">
-                                            {booking.finalPrice != null ? (
-                                                <span className="flex items-center gap-1">
-                                                    <IndianRupee size={14} />
-                                                    {booking.finalPrice}
-                                                </span>
-                                            ) : (
-                                                "—"
-                                            )}
-                                        </td>
+                                                    <p className="mt-1 text-xs text-slate-500">
+                                                        {booking.phone}
+                                                    </p>
+                                                </td>
 
-                                        <td className="px-5 py-4">
-                                            {(() => {
-                                                const emailStatus =
-                                                    booking.emailNotificationStatus || "Not Sent";
+                                                <td className="px-5 py-4 text-slate-600">
+                                                    {booking.service?.name || "Service unavailable"}
+                                                </td>
 
-                                                return (
+                                                <td className="px-5 py-4 text-slate-600">
+                                                    {formatDate(booking.requestedDate)}
+                                                </td>
+
+                                                <td className="px-5 py-4">
+                                                    <span
+                                                        className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(booking.status)}`}
+                                                    >
+                                                        {booking.status}
+                                                    </span>
+                                                </td>
+
+                                                <td className="px-5 py-4 text-slate-600">
+                                                    {booking.finalPrice != null ? (
+                                                        <span className="flex items-center gap-1">
+                                                            <IndianRupee size={14} />
+                                                            {booking.finalPrice}
+                                                        </span>
+                                                    ) : (
+                                                        "—"
+                                                    )}
+                                                </td>
+
+                                                <td className="px-5 py-4">
                                                     <span
                                                         className={`rounded-full px-3 py-1 text-xs font-semibold ${getEmailStatusStyle(emailStatus)}`}
                                                     >
                                                         {emailStatus}
                                                     </span>
-                                                );
-                                            })()}
-                                        </td>
+                                                </td>
 
-                                        <td className="px-5 py-4">
-                                            <div className="flex items-center gap-2">
+                                                <td className="px-5 py-4">
+                                                    <div className="flex items-center gap-2">
 
-                                                {/* View Booking */}
-                                                <button
-                                                    onClick={() => setSelectedBooking(booking)}
-                                                    title="View booking details"
-                                                    className="rounded-lg bg-slate-100 p-2 text-slate-700 hover:bg-slate-200"
-                                                >
-                                                    <Eye size={17} />
-                                                </button>
-
-                                                {booking.status === "Pending" && (
-                                                    <>
-                                                        {/* Approve Booking */}
+                                                        {/* View Booking */}
                                                         <button
-                                                            onClick={() => {
-                                                                setSelectedBooking(booking);
-                                                                setFinalPrice("");
-                                                            }}
-                                                            disabled={updatingId === booking._id}
-                                                            title="Approve booking"
-                                                            className="rounded-lg bg-green-100 p-2 text-green-700 hover:bg-green-200 disabled:opacity-50"
+                                                            onClick={() => setSelectedBooking(booking)}
+                                                            title="View booking details"
+                                                            className="rounded-lg bg-slate-100 p-2 text-slate-700 hover:bg-slate-200"
                                                         >
-                                                            <CheckCircle size={17} />
+                                                            <Eye size={17} />
                                                         </button>
 
-                                                        {/* Reject Booking */}
-                                                        <button
-                                                            onClick={() => handleReject(booking._id)}
-                                                            disabled={updatingId === booking._id}
-                                                            title="Reject booking"
-                                                            className="rounded-lg bg-red-100 p-2 text-red-700 hover:bg-red-200 disabled:opacity-50"
-                                                        >
-                                                            <XCircle size={17} />
-                                                        </button>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
+                                                        {booking.status === "Pending" && (
+                                                            <>
+                                                                {/* Approve Booking */}
+                                                                <button
+                                                                    onClick={() => {
+                                                                        setSelectedBooking(booking);
+                                                                        setFinalPrice("");
+                                                                    }}
+                                                                    disabled={updatingId === booking._id}
+                                                                    title="Approve booking"
+                                                                    className="rounded-lg bg-green-100 p-2 text-green-700 hover:bg-green-200 disabled:opacity-50"
+                                                                >
+                                                                    <CheckCircle size={17} />
+                                                                </button>
 
-                        </table>
-                    </div>
+                                                                {/* Reject Booking */}
+                                                                <button
+                                                                    onClick={() => handleReject(booking._id)}
+                                                                    disabled={updatingId === booking._id}
+                                                                    title="Reject booking"
+                                                                    className="rounded-lg bg-red-100 p-2 text-red-700 hover:bg-red-200 disabled:opacity-50"
+                                                                >
+                                                                    <XCircle size={17} />
+                                                                </button>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Pagination */}
+                        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 px-5 py-4">
+
+                            <p className="text-sm text-slate-500">
+                                Showing{" "}
+                                <span className="font-semibold text-slate-700">
+                                    {startIndex + 1}
+                                </span>
+                                {" "}to{" "}
+                                <span className="font-semibold text-slate-700">
+                                    {Math.min(
+                                        startIndex + PAGE_SIZE,
+                                        filteredBookings.length
+                                    )}
+                                </span>
+                                {" "}of{" "}
+                                <span className="font-semibold text-slate-700">
+                                    {filteredBookings.length}
+                                </span>
+                                {" "}bookings
+                            </p>
+
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() =>
+                                        setCurrentPage((page) => Math.max(1, page - 1))
+                                    }
+                                    disabled={safeCurrentPage === 1}
+                                    className="flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                    <ChevronLeft size={16} />
+                                    Previous
+                                </button>
+
+                                <span className="px-2 text-sm text-slate-600">
+                                    Page {safeCurrentPage} of {totalPages}
+                                </span>
+
+                                <button
+                                    onClick={() =>
+                                        setCurrentPage((page) =>
+                                            Math.min(totalPages, page + 1)
+                                        )
+                                    }
+                                    disabled={safeCurrentPage === totalPages}
+                                    className="flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                    Next
+                                    <ChevronRight size={16} />
+                                </button>
+                            </div>
+                        </div>
+                    </>
                 )}
             </section>
 
@@ -516,7 +864,6 @@ function Bookings() {
                                         {selectedBooking.city}, {selectedBooking.pincode}
                                     </p>
                                 </div>
-
                             </div>
 
                             <div>
@@ -567,7 +914,8 @@ function Bookings() {
 
                                 {selectedBooking.emailNotificationSentAt && (
                                     <p className="mt-2 text-xs text-slate-500">
-                                        Sent on: {new Date(
+                                        Sent on:{" "}
+                                        {new Date(
                                             selectedBooking.emailNotificationSentAt
                                         ).toLocaleString("en-IN")}
                                     </p>
@@ -617,11 +965,9 @@ function Bookings() {
                                                 ? "Approving..."
                                                 : "Approve Booking"}
                                         </button>
-
                                     </div>
                                 </div>
                             )}
-
                         </div>
                     </div>
                 </div>
@@ -689,11 +1035,9 @@ function Bookings() {
                         >
                             Close
                         </button>
-
                     </div>
                 </div>
             )}
-
         </div>
     );
 }
