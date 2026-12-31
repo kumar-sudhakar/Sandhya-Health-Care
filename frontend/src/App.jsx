@@ -7,6 +7,7 @@ import {
 } from "react-router-dom";
 
 // Public Pages
+import BookingVerification from "./pages/public/BookingVerification";
 import HomePage from "./pages/public/HomePage";
 
 // Admin Pages
@@ -29,6 +30,12 @@ function App() {
                 <Route
                     path="/"
                     element={<HomePage />}
+                />
+
+                {/* Public Booking QR Verification */}
+                <Route
+                    path="/booking/verify/:token"
+                    element={<BookingVerification />}
                 />
 
                 {/* Admin Login */}

@@ -94,9 +94,49 @@ const bookingSchema = new mongoose.Schema(
             min: 0,
             default: null,
         },
+
+        // Secure QR booking verification
+        verificationTokenHash: {
+            type: String,
+            default: null,
+            select: false,
+        },
+
+        verificationTokenCreatedAt: {
+            type: Date,
+            default: null,
+        },
+
+        verificationTokenExpiresAt: {
+            type: Date,
+            default: null,
+        },
+
+        // Email notification tracking
+        emailNotificationStatus: {
+            type: String,
+            enum: ["Not Sent", "Pending", "Sent", "Failed"],
+            default: "Not Sent",
+        },
+
+        emailNotificationSentAt: {
+            type: Date,
+            default: null,
+        },
     },
     {
         timestamps: true,
+    }
+);
+
+// Unique index for secure verification token hashes
+bookingSchema.index(
+    { verificationTokenHash: 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            verificationTokenHash: { $type: "string" },
+        },
     }
 );
 

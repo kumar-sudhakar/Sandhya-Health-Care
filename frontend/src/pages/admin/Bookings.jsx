@@ -10,6 +10,8 @@ import {
     Phone,
     MapPin,
     IndianRupee,
+    Copy,
+    QrCode,
 } from "lucide-react";
 
 import API from "../../services/api";
@@ -23,6 +25,10 @@ function Bookings() {
     const [selectedBooking, setSelectedBooking] = useState(null);
     const [finalPrice, setFinalPrice] = useState("");
 
+    // QR Code Modal State
+    const [qrDetails, setQrDetails] = useState(null);
+
+    // Fetch All Bookings
     const fetchBookings = async () => {
         try {
             setLoading(true);
@@ -45,6 +51,7 @@ function Bookings() {
         fetchBookings();
     }, []);
 
+    // Booking Status Styling
     const getStatusStyle = (status) => {
         const styles = {
             Pending: "bg-amber-100 text-amber-700",
@@ -59,6 +66,19 @@ function Bookings() {
         return styles[status] || "bg-slate-100 text-slate-700";
     };
 
+    // Email notification status styling
+    const getEmailStatusStyle = (status) => {
+        const styles = {
+            "Not Sent": "bg-slate-100 text-slate-600",
+            Pending: "bg-amber-100 text-amber-700",
+            Sent: "bg-green-100 text-green-700",
+            Failed: "bg-red-100 text-red-700",
+        };
+
+        return styles[status] || "bg-slate-100 text-slate-600";
+    };
+
+    // Approve Booking and Generate QR Code
     const handleApprove = async () => {
         if (!selectedBooking) return;
 
@@ -74,7 +94,7 @@ function Bookings() {
         try {
             setUpdatingId(selectedBooking._id);
 
-            await API.patch(
+            const response = await API.patch(
                 `/api/bookings/${selectedBooking._id}/status`,
                 {
                     status: "Approved",
@@ -82,8 +102,25 @@ function Bookings() {
                 }
             );
 
+            const verification = response.data.verification;
+
             setSelectedBooking(null);
             setFinalPrice("");
+
+            if (
+                verification?.qrCodeDataURL &&
+                verification?.verificationURL
+            ) {
+                setQrDetails({
+                    ...verification,
+                    bookingId: selectedBooking._id,
+                    customerName: selectedBooking.customerName,
+                });
+            } else {
+                alert(
+                    "Booking approved, but the QR code was not returned. Please check the backend response."
+                );
+            }
 
             await fetchBookings();
         } catch (err) {
@@ -96,6 +133,7 @@ function Bookings() {
         }
     };
 
+    // Reject Booking
     const handleReject = async (bookingId) => {
         const confirmed = window.confirm(
             "Are you sure you want to reject this booking?"
@@ -124,6 +162,7 @@ function Bookings() {
         }
     };
 
+    // Format Date
     const formatDate = (date) => {
         if (!date) return "Not available";
 
@@ -134,6 +173,7 @@ function Bookings() {
         });
     };
 
+    // Loading Screen
     if (loading) {
         return (
             <div className="flex min-h-64 items-center justify-center">
@@ -142,6 +182,7 @@ function Bookings() {
                         className="mx-auto animate-spin text-blue-700"
                         size={30}
                     />
+
                     <p className="mt-3 text-sm text-slate-500">
                         Loading bookings...
                     </p>
@@ -152,6 +193,7 @@ function Bookings() {
 
     return (
         <div className="space-y-6">
+
             {/* Page Heading */}
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -201,6 +243,7 @@ function Bookings() {
 
             {/* Bookings Table */}
             <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+
                 <div className="border-b border-slate-200 px-5 py-4">
                     <h2 className="text-lg font-semibold text-slate-800">
                         All Booking Requests
@@ -224,7 +267,8 @@ function Bookings() {
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[900px] text-left text-sm">
+                        <table className="w-full min-w-[1050px] text-left text-sm">
+
                             <thead className="bg-slate-50 text-slate-600">
                                 <tr>
                                     <th className="px-5 py-4 font-semibold">
@@ -256,6 +300,7 @@ function Bookings() {
                             <tbody className="divide-y divide-slate-100">
                                 {bookings.map((booking) => (
                                     <tr key={booking._id}>
+
                                         <td className="px-5 py-4">
                                             <p className="font-semibold text-slate-800">
                                                 {booking.customerName}
@@ -294,7 +339,24 @@ function Bookings() {
                                         </td>
 
                                         <td className="px-5 py-4">
+                                            {(() => {
+                                                const emailStatus =
+                                                    booking.emailNotificationStatus || "Not Sent";
+
+                                                return (
+                                                    <span
+                                                        className={`rounded-full px-3 py-1 text-xs font-semibold ${getEmailStatusStyle(emailStatus)}`}
+                                                    >
+                                                        {emailStatus}
+                                                    </span>
+                                                );
+                                            })()}
+                                        </td>
+
+                                        <td className="px-5 py-4">
                                             <div className="flex items-center gap-2">
+
+                                                {/* View Booking */}
                                                 <button
                                                     onClick={() => setSelectedBooking(booking)}
                                                     title="View booking details"
@@ -305,6 +367,7 @@ function Bookings() {
 
                                                 {booking.status === "Pending" && (
                                                     <>
+                                                        {/* Approve Booking */}
                                                         <button
                                                             onClick={() => {
                                                                 setSelectedBooking(booking);
@@ -317,6 +380,7 @@ function Bookings() {
                                                             <CheckCircle size={17} />
                                                         </button>
 
+                                                        {/* Reject Booking */}
                                                         <button
                                                             onClick={() => handleReject(booking._id)}
                                                             disabled={updatingId === booking._id}
@@ -332,6 +396,7 @@ function Bookings() {
                                     </tr>
                                 ))}
                             </tbody>
+
                         </table>
                     </div>
                 )}
@@ -340,7 +405,9 @@ function Bookings() {
             {/* Booking Details / Approval Modal */}
             {selectedBooking && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+
                     <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl">
+
                         <div className="flex items-center justify-between border-b border-slate-200 p-5">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-800">
@@ -364,11 +431,14 @@ function Bookings() {
                         </div>
 
                         <div className="space-y-5 p-5">
+
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
                                 <div>
                                     <p className="text-xs text-slate-500">
                                         Customer Name
                                     </p>
+
                                     <p className="mt-1 font-semibold text-slate-800">
                                         {selectedBooking.customerName}
                                     </p>
@@ -378,6 +448,7 @@ function Bookings() {
                                     <p className="text-xs text-slate-500">
                                         Phone Number
                                     </p>
+
                                     <p className="mt-1 flex items-center gap-2 font-semibold text-slate-800">
                                         <Phone size={15} />
                                         {selectedBooking.phone}
@@ -388,6 +459,7 @@ function Bookings() {
                                     <p className="text-xs text-slate-500">
                                         Email Address
                                     </p>
+
                                     <p className="mt-1 font-medium text-slate-800">
                                         {selectedBooking.email || "Not provided"}
                                     </p>
@@ -397,6 +469,7 @@ function Bookings() {
                                     <p className="text-xs text-slate-500">
                                         Service
                                     </p>
+
                                     <p className="mt-1 font-semibold text-slate-800">
                                         {selectedBooking.service?.name || "Service unavailable"}
                                     </p>
@@ -406,6 +479,7 @@ function Bookings() {
                                     <p className="text-xs text-slate-500">
                                         Requested Date
                                     </p>
+
                                     <p className="mt-1 flex items-center gap-2 font-medium text-slate-800">
                                         <CalendarDays size={15} />
                                         {formatDate(selectedBooking.requestedDate)}
@@ -416,6 +490,7 @@ function Bookings() {
                                     <p className="text-xs text-slate-500">
                                         Duration
                                     </p>
+
                                     <p className="mt-1 flex items-center gap-2 font-medium text-slate-800">
                                         <Clock size={15} />
                                         {selectedBooking.duration}
@@ -426,6 +501,7 @@ function Bookings() {
                                     <p className="text-xs text-slate-500">
                                         Preferred Staff Gender
                                     </p>
+
                                     <p className="mt-1 font-medium text-slate-800">
                                         {selectedBooking.preferredStaffGender || "No preference"}
                                     </p>
@@ -435,10 +511,12 @@ function Bookings() {
                                     <p className="text-xs text-slate-500">
                                         City / PIN Code
                                     </p>
+
                                     <p className="mt-1 font-medium text-slate-800">
                                         {selectedBooking.city}, {selectedBooking.pincode}
                                     </p>
                                 </div>
+
                             </div>
 
                             <div>
@@ -446,6 +524,7 @@ function Bookings() {
                                     <MapPin size={14} />
                                     Address
                                 </p>
+
                                 <p className="mt-1 text-sm text-slate-800">
                                     {selectedBooking.address}
                                 </p>
@@ -475,8 +554,30 @@ function Bookings() {
                                 </span>
                             </div>
 
+                            <div>
+                                <p className="text-xs text-slate-500">
+                                    Email Notification Status
+                                </p>
+
+                                <span
+                                    className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${getEmailStatusStyle(selectedBooking.emailNotificationStatus || "Not Sent")}`}
+                                >
+                                    {selectedBooking.emailNotificationStatus || "Not Sent"}
+                                </span>
+
+                                {selectedBooking.emailNotificationSentAt && (
+                                    <p className="mt-2 text-xs text-slate-500">
+                                        Sent on: {new Date(
+                                            selectedBooking.emailNotificationSentAt
+                                        ).toLocaleString("en-IN")}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Approval Section */}
                             {selectedBooking.status === "Pending" && (
                                 <div className="border-t border-slate-200 pt-5">
+
                                     <label className="mb-2 block text-sm font-semibold text-slate-700">
                                         Final Price (₹)
                                     </label>
@@ -496,6 +597,7 @@ function Bookings() {
                                     </p>
 
                                     <div className="mt-5 flex flex-wrap justify-end gap-3">
+
                                         <button
                                             onClick={() => {
                                                 setSelectedBooking(null);
@@ -515,13 +617,83 @@ function Bookings() {
                                                 ? "Approving..."
                                                 : "Approve Booking"}
                                         </button>
+
                                     </div>
                                 </div>
                             )}
+
                         </div>
                     </div>
                 </div>
             )}
+
+            {/* Booking QR Code Modal */}
+            {qrDetails && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+
+                    <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-xl">
+
+                        <div className="mb-4 flex justify-center">
+                            <div className="rounded-full bg-green-100 p-3 text-green-700">
+                                <QrCode size={28} />
+                            </div>
+                        </div>
+
+                        <h2 className="text-xl font-bold text-slate-800">
+                            Booking Approved Successfully!
+                        </h2>
+
+                        <p className="mt-2 text-sm text-slate-500">
+                            QR verification code for {qrDetails.customerName}
+                        </p>
+
+                        <div className="my-6 flex justify-center">
+                            <img
+                                src={qrDetails.qrCodeDataURL}
+                                alt="Booking verification QR code"
+                                className="h-64 w-64 rounded-lg border border-slate-200 p-2"
+                            />
+                        </div>
+
+                        <p className="mb-3 text-xs text-slate-500">
+                            Scan this QR code to open the booking verification page.
+                        </p>
+
+                        {/* Copy Verification Link */}
+                        <button
+                            onClick={async () => {
+                                try {
+                                    await navigator.clipboard.writeText(
+                                        qrDetails.verificationURL
+                                    );
+
+                                    alert(
+                                        "Verification link copied successfully!"
+                                    );
+                                } catch {
+                                    alert(
+                                        "Unable to copy the link. Please copy it manually."
+                                    );
+                                }
+                            }}
+                            className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-800"
+                        >
+                            <Copy size={17} />
+                            Copy Verification Link
+                        </button>
+
+                        {/* Close QR Modal */}
+                        <button
+                            onClick={() => setQrDetails(null)}
+                            className="mt-3 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                            Close
+                        </button>
+
+                    </div>
+                </div>
+            )}
+
         </div>
     );
 }
