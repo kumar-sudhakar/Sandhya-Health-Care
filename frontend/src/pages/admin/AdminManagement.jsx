@@ -7,13 +7,99 @@ import {
     ShieldCheck,
     UserCheck,
     UserX,
+    X,
+    Loader2,
+    Eye,
+    EyeOff,
 } from "lucide-react";
 import api from "../../services/api";
+
+const permissionGroups = [
+    {
+        title: "Dashboard",
+        permissions: [
+            ["dashboard.view", "View Dashboard"],
+        ],
+    },
+    {
+        title: "Bookings",
+        permissions: [
+            ["bookings.view", "View Bookings"],
+            ["bookings.approve", "Approve Bookings"],
+            ["bookings.reject", "Reject Bookings"],
+            ["bookings.update", "Update Bookings"],
+        ],
+    },
+    {
+        title: "Services",
+        permissions: [
+            ["services.view", "View Services"],
+            ["services.create", "Create Services"],
+            ["services.update", "Update Services"],
+            ["services.delete", "Delete Services"],
+        ],
+    },
+    {
+        title: "Staff Management",
+        permissions: [
+            ["staff.view", "View Staff"],
+            ["staff.create", "Create Staff"],
+            ["staff.update", "Update Staff"],
+            ["staff.delete", "Delete Staff"],
+        ],
+    },
+    {
+        title: "Accounts",
+        permissions: [
+            ["accounts.view", "View Accounts"],
+            ["accounts.manage", "Manage Accounts"],
+        ],
+    },
+    {
+        title: "Customer Support",
+        permissions: [
+            ["support.view", "View Support"],
+            ["support.manage", "Manage Support"],
+        ],
+    },
+    {
+        title: "Admin Management",
+        permissions: [
+            ["admins.view", "View Admins"],
+            ["admins.create", "Create Admins"],
+            ["admins.update", "Update Admins"],
+            ["admins.deactivate", "Deactivate Admins"],
+            ["admins.permissions.manage", "Manage Permissions"],
+        ],
+    },
+    {
+        title: "Reports & Settings",
+        permissions: [
+            ["reports.view", "View Reports"],
+            ["settings.manage", "Manage Settings"],
+        ],
+    },
+];
+
+const initialForm = {
+    name: "",
+    email: "",
+    password: "",
+    role: "admin",
+    permissions: [],
+};
 
 const AdminManagement = () => {
     const [admins, setAdmins] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    const [showForm, setShowForm] = useState(false);
+    const [formData, setFormData] = useState(initialForm);
+    const [saving, setSaving] = useState(false);
+    const [formError, setFormError] = useState("");
+    const [successMessage, setSuccessMessage] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
 
     // Fetch all admin accounts
     const fetchAdmins = async () => {
@@ -44,12 +130,100 @@ const AdminManagement = () => {
     const formatRole = (role) => {
         return role
             ?.split("_")
-            .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+            .map(
+                (word) =>
+                    word.charAt(0).toUpperCase() + word.slice(1)
+            )
             .join(" ");
+    };
+
+    // Update form fields
+    const handleInputChange = (event) => {
+        const { name, value } = event.target;
+
+        setFormData((previous) => ({
+            ...previous,
+            [name]: value,
+        }));
+    };
+
+    // Add or remove permissions
+    const handlePermissionChange = (permission) => {
+        setFormData((previous) => {
+            const alreadySelected =
+                previous.permissions.includes(permission);
+
+            return {
+                ...previous,
+                permissions: alreadySelected
+                    ? previous.permissions.filter(
+                          (item) => item !== permission
+                      )
+                    : [...previous.permissions, permission],
+            };
+        });
+    };
+
+    // Close and reset form
+    const closeForm = () => {
+        if (saving) return;
+
+        setShowForm(false);
+        setFormData(initialForm);
+        setFormError("");
+        setShowPassword(false);
+    };
+
+    // Create admin account
+    const handleCreateAdmin = async (event) => {
+        event.preventDefault();
+
+        setFormError("");
+        setSuccessMessage("");
+
+        if (formData.password.length < 12) {
+            setFormError(
+                "Password must contain at least 12 characters."
+            );
+            return;
+        }
+
+        try {
+            setSaving(true);
+
+            const response = await api.post("/api/admin", {
+                name: formData.name.trim(),
+                email: formData.email.trim().toLowerCase(),
+                password: formData.password,
+                role: formData.role,
+                permissions: formData.permissions,
+            });
+
+            setSuccessMessage(
+                response.data.message ||
+                "Admin account created successfully."
+            );
+
+            setFormData(initialForm);
+            setShowPassword(false);
+            setShowForm(false);
+
+            await fetchAdmins();
+        } catch (error) {
+            console.error("Create admin error:", error);
+
+            setFormError(
+                error.response?.data?.message ||
+                "Unable to create admin account. Please try again."
+            );
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
         <div className="space-y-6">
+
             {/* Page Header */}
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
@@ -77,15 +251,26 @@ const AdminManagement = () => {
                     </button>
 
                     <button
-                        disabled
-                        title="Account creation will be added in the next step."
-                        className="flex cursor-not-allowed items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white opacity-60"
+                        onClick={() => {
+                            setFormData(initialForm);
+                            setFormError("");
+                            setShowPassword(false);
+                            setShowForm(true);
+                        }}
+                        className="flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800"
                     >
                         <Plus size={18} />
                         Add Admin
                     </button>
                 </div>
             </div>
+
+            {/* Success Message */}
+            {successMessage && (
+                <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-medium text-green-700">
+                    {successMessage}
+                </div>
+            )}
 
             {/* Statistics */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -249,6 +434,259 @@ const AdminManagement = () => {
                     </div>
                 )}
             </div>
+
+            {/* Add Admin Modal */}
+            {showForm && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white shadow-2xl">
+
+                        {/* Modal Header */}
+                        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+                            <div>
+                                <h2 className="text-xl font-bold text-slate-800">
+                                    Create Admin Account
+                                </h2>
+
+                                <p className="mt-1 text-sm text-slate-500">
+                                    Add an administrator with specific permissions.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={closeForm}
+                                disabled={saving}
+                                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                                aria-label="Close form"
+                            >
+                                <X size={22} />
+                            </button>
+                        </div>
+
+                        {/* Form */}
+                        <form
+                            onSubmit={handleCreateAdmin}
+                            className="space-y-6 p-6"
+                        >
+                            {formError && (
+                                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                                    {formError}
+                                </div>
+                            )}
+
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+
+                                {/* Full Name */}
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                                        Full Name *
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        name="name"
+                                        value={formData.name}
+                                        onChange={handleInputChange}
+                                        placeholder="Enter full name"
+                                        required
+                                        maxLength={100}
+                                        className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                                    />
+                                </div>
+
+                                {/* Email */}
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                                        Email Address *
+                                    </label>
+
+                                    <input
+                                        type="email"
+                                        name="email"
+                                        value={formData.email}
+                                        onChange={handleInputChange}
+                                        placeholder="Enter email address"
+                                        required
+                                        className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                                    />
+                                </div>
+
+                                {/* Password with Show/Hide Button */}
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                                        Password *
+                                    </label>
+
+                                    <div className="relative">
+                                        <input
+                                            type={showPassword ? "text" : "password"}
+                                            name="password"
+                                            value={formData.password}
+                                            onChange={handleInputChange}
+                                            placeholder="Minimum 12 characters"
+                                            required
+                                            minLength={12}
+                                            autoComplete="new-password"
+                                            className="w-full rounded-lg border border-slate-300 px-4 py-3 pr-12 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                                        />
+
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setShowPassword(
+                                                    (previous) => !previous
+                                                )
+                                            }
+                                            className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-500 hover:text-blue-700"
+                                            aria-label={
+                                                showPassword
+                                                    ? "Hide password"
+                                                    : "Show password"
+                                            }
+                                            title={
+                                                showPassword
+                                                    ? "Hide password"
+                                                    : "Show password"
+                                            }
+                                        >
+                                            {showPassword ? (
+                                                <EyeOff size={20} />
+                                            ) : (
+                                                <Eye size={20} />
+                                            )}
+                                        </button>
+                                    </div>
+
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        Use at least 12 characters.
+                                    </p>
+                                </div>
+
+                                {/* Admin Role */}
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                                        Admin Role *
+                                    </label>
+
+                                    <select
+                                        name="role"
+                                        value={formData.role}
+                                        onChange={handleInputChange}
+                                        required
+                                        className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                                    >
+                                        <option value="admin">Admin</option>
+                                        <option value="booking_manager">
+                                            Booking Manager
+                                        </option>
+                                        <option value="staff_manager">
+                                            Staff Manager
+                                        </option>
+                                        <option value="service_manager">
+                                            Service Manager
+                                        </option>
+                                        <option value="accounts_manager">
+                                            Accounts Manager
+                                        </option>
+                                        <option value="support_executive">
+                                            Support Executive
+                                        </option>
+                                    </select>
+
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        Super Admin accounts cannot be created here.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Permissions */}
+                            <div>
+                                <div className="mb-3">
+                                    <h3 className="font-semibold text-slate-800">
+                                        Assign Permissions
+                                    </h3>
+
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        Select only the permissions this administrator needs.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    {permissionGroups.map((group) => (
+                                        <div
+                                            key={group.title}
+                                            className="rounded-lg border border-slate-200 p-4"
+                                        >
+                                            <h4 className="mb-3 text-sm font-semibold text-slate-800">
+                                                {group.title}
+                                            </h4>
+
+                                            <div className="space-y-3">
+                                                {group.permissions.map(
+                                                    ([permission, label]) => (
+                                                        <label
+                                                            key={permission}
+                                                            className="flex cursor-pointer items-center gap-3 text-sm text-slate-600"
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={formData.permissions.includes(permission)}
+                                                                onChange={() =>
+                                                                    handlePermissionChange(permission)
+                                                                }
+                                                                className="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                                                            />
+
+                                                            {label}
+                                                        </label>
+                                                    )
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <p className="mt-3 text-xs text-slate-500">
+                                    Selected permissions: {formData.permissions.length}
+                                </p>
+                            </div>
+
+                            {/* Form Actions */}
+                            <div className="flex flex-col-reverse justify-end gap-3 border-t border-slate-200 pt-5 sm:flex-row">
+                                <button
+                                    type="button"
+                                    onClick={closeForm}
+                                    disabled={saving}
+                                    className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={saving}
+                                    className="flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {saving ? (
+                                        <>
+                                            <Loader2
+                                                size={17}
+                                                className="animate-spin"
+                                            />
+                                            Creating...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Plus size={17} />
+                                            Create Admin
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

@@ -16,13 +16,12 @@ const AdminLayout = () => {
     const navigate = useNavigate();
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-    const admin = JSON.parse(localStorage.getItem("admin") || "{}");
-
+    const admin = JSON.parse(sessionStorage.getItem("admin") || "{}");
     const isSuperAdmin = admin.role === "super_admin";
 
     const handleLogout = () => {
-        localStorage.removeItem("adminToken");
-        localStorage.removeItem("admin");
+        sessionStorage.removeItem("adminToken");
+        sessionStorage.removeItem("admin");
         navigate("/admin/login", { replace: true });
     };
 

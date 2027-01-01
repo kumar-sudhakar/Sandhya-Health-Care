@@ -2,15 +2,15 @@
 import { Navigate, Outlet } from "react-router-dom";
 
 const ProtectedRoute = () => {
-    const token = localStorage.getItem("adminToken");
+    const token = sessionStorage.getItem("adminToken");
 
     let admin = null;
 
     try {
-        admin = JSON.parse(localStorage.getItem("admin"));
+        admin = JSON.parse(sessionStorage.getItem("admin"));
     } catch {
-        localStorage.removeItem("admin");
-        localStorage.removeItem("adminToken");
+        sessionStorage.removeItem("admin");
+        sessionStorage.removeItem("adminToken");
     }
 
     const allowedRoles = [

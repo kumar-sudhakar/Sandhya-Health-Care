@@ -42,14 +42,16 @@ const AdminLogin = () => {
     "support_executive",
 ];
 
-if (!token || !admin || !allowedRoles.includes(admin.role)) {
-    throw new Error("Invalid admin login response.");
-}
 
-            localStorage.setItem("adminToken", token);
-            localStorage.setItem("admin", JSON.stringify(admin));
+                        if (!token || !admin || !allowedRoles.includes(admin.role)) {
+                throw new Error("Invalid admin login response.");
+            }
+
+            sessionStorage.setItem("adminToken", token);
+            sessionStorage.setItem("admin", JSON.stringify(admin));
 
             navigate("/admin/dashboard", { replace: true });
+            
         } catch (err) {
             setError(
                 err.response?.data?.message ||
