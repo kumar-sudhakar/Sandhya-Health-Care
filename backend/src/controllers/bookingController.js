@@ -28,27 +28,145 @@ const createBooking = async (req, res) => {
             duration,
             preferredStaffGender,
             patientRequirements,
-        } = req.body;
+        } = req.body || {};
 
-        // Check required fields
+        // Validate required fields and their data types
+        const requiredFields = {
+            service,
+            customerName,
+            phone,
+            address,
+            city,
+            pincode,
+            requestedDate,
+            duration,
+        };
+
+        for (const [field, value] of Object.entries(requiredFields)) {
+            if (typeof value !== "string" || !value.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Please provide a valid ${field}.`,
+                });
+            }
+        }
+
+        // Validate optional fields
         if (
-            !service ||
-            !customerName ||
-            !phone ||
-            !address ||
-            !city ||
-            !pincode ||
-            !requestedDate ||
-            !duration
+            email !== undefined &&
+            email !== null &&
+            typeof email !== "string"
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide all required booking details.",
+                message: "Invalid email format.",
+            });
+        }
+
+        if (
+            patientRequirements !== undefined &&
+            patientRequirements !== null &&
+            typeof patientRequirements !== "string"
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid patient requirements.",
+            });
+        }
+
+        if (
+            preferredStaffGender !== undefined &&
+            !["Male", "Female", "No preference"].includes(
+                preferredStaffGender
+            )
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid preferred staff gender.",
+            });
+        }
+
+        // Normalize input
+        const cleanName = customerName.trim();
+        const cleanPhone = phone.trim();
+        const cleanEmail = (email || "").trim().toLowerCase();
+        const cleanAddress = address.trim();
+        const cleanCity = city.trim();
+        const cleanPincode = pincode.trim();
+        const cleanDuration = duration.trim();
+        const cleanRequirements = (patientRequirements || "").trim();
+
+        // Validate input lengths
+        if (cleanName.length < 2 || cleanName.length > 100) {
+            return res.status(400).json({
+                success: false,
+                message: "Customer name must be between 2 and 100 characters.",
+            });
+        }
+
+        if (cleanEmail.length > 254) {
+            return res.status(400).json({
+                success: false,
+                message: "Email address is too long.",
+            });
+        }
+
+        if (
+            cleanEmail &&
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid email address.",
+            });
+        }
+
+        if (cleanAddress.length < 5 || cleanAddress.length > 300) {
+            return res.status(400).json({
+                success: false,
+                message: "Address must be between 5 and 300 characters.",
+            });
+        }
+
+        if (cleanCity.length < 2 || cleanCity.length > 100) {
+            return res.status(400).json({
+                success: false,
+                message: "City must be between 2 and 100 characters.",
+            });
+        }
+
+        if (cleanDuration.length > 50) {
+            return res.status(400).json({
+                success: false,
+                message: "Duration must not exceed 50 characters.",
+            });
+        }
+
+        if (cleanRequirements.length > 1000) {
+            return res.status(400).json({
+                success: false,
+                message: "Patient requirements must not exceed 1000 characters.",
+            });
+        }
+
+        // Validate Indian mobile number
+        if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid 10-digit Indian mobile number.",
+            });
+        }
+
+        // Validate Indian PIN code
+        if (!/^[1-9]\d{5}$/.test(cleanPincode)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid 6-digit Indian PIN code.",
             });
         }
 
         // Validate service ID
-        if (!mongoose.Types.ObjectId.isValid(service)) {
+        if (!mongoose.Types.ObjectId.isValid(service.trim())) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid service ID.",
@@ -57,7 +175,7 @@ const createBooking = async (req, res) => {
 
         // Check whether service exists and is active
         const existingService = await Service.findOne({
-            _id: service,
+            _id: service.trim(),
             isActive: true,
         });
 
@@ -68,53 +186,71 @@ const createBooking = async (req, res) => {
             });
         }
 
-        // Validate phone number
-        if (!/^[6-9]\d{9}$/.test(phone.trim())) {
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid 10-digit Indian mobile number.",
-            });
-        }
-
-        // Validate PIN code
-        if (!/^\d{6}$/.test(pincode.trim())) {
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid 6-digit PIN code.",
-            });
-        }
-
         // Validate requested date
-        const bookingDate = new Date(requestedDate);
+        let bookingDate;
 
-        if (Number.isNaN(bookingDate.getTime())) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid requested date.",
-            });
-        }
+        if (/^\d{4}-\d{2}-\d{2}$/.test(requestedDate.trim())) {
+            const [year, month, day] = requestedDate
+                .trim()
+                .split("-")
+                .map(Number);
 
-        if (bookingDate < new Date()) {
-            return res.status(400).json({
-                success: false,
-                message: "Requested date cannot be in the past.",
-            });
+            bookingDate = new Date(year, month - 1, day);
+
+            // Reject impossible calendar dates
+            if (
+                bookingDate.getFullYear() !== year ||
+                bookingDate.getMonth() !== month - 1 ||
+                bookingDate.getDate() !== day
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid requested date.",
+                });
+            }
+
+            // Compare calendar dates, allowing today's date
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            if (bookingDate < today) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Requested date cannot be in the past.",
+                });
+            }
+        } else {
+            bookingDate = new Date(requestedDate);
+
+            if (Number.isNaN(bookingDate.getTime())) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid requested date.",
+                });
+            }
+
+            if (bookingDate < new Date()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Requested date cannot be in the past.",
+                });
+            }
         }
 
         // Create booking
         const booking = await Booking.create({
-            service,
-            customerName,
-            phone: phone.trim(),
-            email,
-            address,
-            city,
-            pincode: pincode.trim(),
+            service: service.trim(),
+            customerName: cleanName,
+            phone: cleanPhone,
+            email: cleanEmail,
+            address: cleanAddress,
+            city: cleanCity,
+            pincode: cleanPincode,
             requestedDate: bookingDate,
-            duration,
+            duration: cleanDuration,
             preferredStaffGender:
                 preferredStaffGender || "No preference",
-            patientRequirements,
+            patientRequirements: cleanRequirements,
         });
 
         return res.status(201).json({
@@ -279,49 +415,46 @@ const updateBookingStatus = async (req, res) => {
         }
 
         // Update booking status
-       
-
-booking.status = status;
-
-await booking.save();
-
-// Send email only after an approval has been saved successfully
-if (status === "Approved" && booking.email) {
-    try {
-        booking.emailNotificationStatus = "Pending";
-        await booking.save();
-
-        const serviceDetails = await Service.findById(
-            booking.service
-        ).select("name");
-
-        const emailResult = await sendBookingApprovalEmail({
-            booking,
-            serviceName: serviceDetails?.name || "Healthcare Service",
-            verificationURL: verification.verificationURL,
-            qrCodeDataURL: verification.qrCodeDataURL,
-        });
-
-        booking.emailNotificationStatus = "Sent";
-        booking.emailNotificationSentAt = new Date();
+        booking.status = status;
 
         await booking.save();
 
-        console.log(
-            "Booking approval email sent:",
-            emailResult.messageId
-        );
-    } catch (emailError) {
-        console.error(
-            "Booking email notification failed:",
-            emailError.message
-        );
+        // Send email only after an approval has been saved successfully
+        if (status === "Approved" && booking.email) {
+            try {
+                booking.emailNotificationStatus = "Pending";
+                await booking.save();
 
-        booking.emailNotificationStatus = "Failed";
-        await booking.save();
-    }
-}
+                const serviceDetails = await Service.findById(
+                    booking.service
+                ).select("name");
 
+                const emailResult = await sendBookingApprovalEmail({
+                    booking,
+                    serviceName: serviceDetails?.name || "Healthcare Service",
+                    verificationURL: verification.verificationURL,
+                    qrCodeDataURL: verification.qrCodeDataURL,
+                });
+
+                booking.emailNotificationStatus = "Sent";
+                booking.emailNotificationSentAt = new Date();
+
+                await booking.save();
+
+                console.log(
+                    "Booking approval email sent:",
+                    emailResult.messageId
+                );
+            } catch (emailError) {
+                console.error(
+                    "Booking email notification failed:",
+                    emailError.message
+                );
+
+                booking.emailNotificationStatus = "Failed";
+                await booking.save();
+            }
+        }
 
         // Create a safe booking response without the verification token hash
         const bookingResponse = booking.toObject();
