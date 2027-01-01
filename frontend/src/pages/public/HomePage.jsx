@@ -1,9 +1,9 @@
-
 import { useEffect, useState } from "react";
 
 import Navbar from "../../components/public/Navbar";
 import Footer from "../../components/public/Footer";
 import API from "../../services/api";
+import heroHealthcare from "../../assets/hero-healthcare.png";
 
 const initialBookingForm = {
   service: "",
@@ -46,9 +46,6 @@ function HomePage() {
         setError("");
 
         const response = await API.get("/api/services");
-
-        console.log("Services API response:", response.data);
-
         const fetchedServices = response.data?.services;
 
         if (!Array.isArray(fetchedServices)) {
@@ -127,10 +124,7 @@ function HomePage() {
     try {
       setBookingLoading(true);
 
-      const response = await API.post(
-        "/api/bookings",
-        bookingForm
-      );
+      const response = await API.post("/api/bookings", bookingForm);
 
       if (response.data.success) {
         setBookingSuccess(
@@ -162,36 +156,75 @@ function HomePage() {
       {/* HERO SECTION */}
       <section
         id="home"
-        className="bg-gradient-to-r from-teal-800 to-teal-600 text-white"
+        className="relative isolate overflow-hidden bg-gradient-to-br from-teal-900 via-teal-800 to-teal-700 text-white"
       >
-        <div className="max-w-7xl mx-auto px-6 py-24 md:py-32">
-          <div className="max-w-2xl">
-            <p className="text-teal-200 font-semibold mb-4">
+        {/* DESKTOP HERO IMAGE - FULL HEIGHT, RIGHT EDGE */}
+        <div
+          className="
+            absolute
+            inset-y-0
+            right-0
+            hidden
+            w-[52%]
+            overflow-hidden
+            rounded-l-[50%]
+            lg:block
+          "
+        >
+          <img
+            src={heroHealthcare}
+            alt="Healthcare professional providing compassionate care to an elderly patient at home"
+            className="h-full w-full object-cover object-center"
+          />
+        </div>
+
+        {/* HERO CONTENT */}
+        <div className="relative z-10 mx-auto max-w-7xl px-6 py-16 lg:py-24">
+          <div className="max-w-xl">
+            <p className="text-teal-200 font-semibold tracking-wider text-sm md:text-base mb-5">
               HOME HEALTHCARE SERVICES ACROSS INDIA
             </p>
 
-            <h2 className="text-4xl md:text-6xl font-bold leading-tight mb-6">
+            <h1 className="text-4xl sm:text-5xl xl:text-[58px] font-bold leading-[1.15] mb-6">
               Compassionate Healthcare Services at Your Doorstep
-            </h2>
+            </h1>
 
-            <p className="text-lg text-teal-50 mb-8 leading-relaxed">
-              Explore home nursing and healthcare support services designed
-              around your family's needs, with service coverage across India.
+            <p className="text-lg md:text-xl text-teal-50 leading-relaxed mb-8 max-w-xl">
+              Explore home nursing and healthcare support services
+              designed around your family's needs, with service
+              coverage across India.
             </p>
 
-            <a
-              href="#services"
-              className="inline-block bg-white text-teal-800 font-semibold px-7 py-3 rounded-lg hover:bg-teal-50 transition"
-            >
-              Discover Our Services
-            </a>
+            <div className="flex flex-wrap gap-4">
+              <a
+                href="#services"
+                className="inline-flex items-center justify-center bg-white text-teal-800 font-semibold px-7 py-3.5 rounded-lg hover:bg-teal-50 transition duration-300"
+              >
+                Discover Our Services
+              </a>
 
-            <a
-              href="#booking"
-              className="inline-block ml-3 mt-3 bg-teal-900 text-white font-semibold px-7 py-3 rounded-lg hover:bg-teal-950 transition"
-            >
-              Book a Service
-            </a>
+              <a
+                href="#booking"
+                className="inline-flex items-center justify-center bg-teal-950/50 text-white font-semibold px-7 py-3.5 rounded-lg hover:bg-teal-950 transition duration-300 border border-teal-400/50"
+              >
+                Book a Service
+              </a>
+            </div>
+
+            <div className="flex flex-wrap gap-x-6 gap-y-3 mt-9 text-sm text-teal-100">
+              <span>✓ Compassionate Care</span>
+              <span>✓ Home Healthcare</span>
+              <span>✓ Nationwide Coverage</span>
+            </div>
+          </div>
+
+          {/* MOBILE HERO IMAGE */}
+          <div className="mt-12 overflow-hidden rounded-t-[50%] lg:hidden">
+            <img
+              src={heroHealthcare}
+              alt="Healthcare professional providing compassionate care at home"
+              className="h-[300px] sm:h-[380px] w-full object-cover object-center"
+            />
           </div>
         </div>
       </section>
@@ -297,7 +330,6 @@ function HomePage() {
 
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-10">
             <form onSubmit={handleBookingSubmit} className="space-y-7">
-
               {/* SERVICE DETAILS */}
               <div>
                 <h3 className="text-xl font-bold text-slate-800 mb-5">
@@ -556,9 +588,7 @@ function HomePage() {
                       required
                       className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-teal-500"
                     >
-                      <option value="No preference">
-                        No Preference
-                      </option>
+                      <option value="No preference">No Preference</option>
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
                     </select>
@@ -611,9 +641,7 @@ function HomePage() {
                     Booking Request Submitted!
                   </p>
 
-                  <p className="text-sm">
-                    {bookingSuccess}
-                  </p>
+                  <p className="text-sm">{bookingSuccess}</p>
                 </div>
               )}
 
