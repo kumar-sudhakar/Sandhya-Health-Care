@@ -11,15 +11,15 @@ import {
     Loader2,
     Eye,
     EyeOff,
+    Pencil,
+    Power,
 } from "lucide-react";
 import api from "../../services/api";
 
 const permissionGroups = [
     {
         title: "Dashboard",
-        permissions: [
-            ["dashboard.view", "View Dashboard"],
-        ],
+        permissions: [["dashboard.view", "View Dashboard"]],
     },
     {
         title: "Bookings",
@@ -96,7 +96,11 @@ const AdminManagement = () => {
 
     const [showForm, setShowForm] = useState(false);
     const [formData, setFormData] = useState(initialForm);
+    const [editingAdmin, setEditingAdmin] = useState(null);
+
     const [saving, setSaving] = useState(false);
+    const [statusUpdating, setStatusUpdating] = useState(null);
+
     const [formError, setFormError] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
     const [showPassword, setShowPassword] = useState(false);
@@ -115,7 +119,7 @@ const AdminManagement = () => {
 
             setError(
                 error.response?.data?.message ||
-                "Unable to load admin accounts."
+                    "Unable to load admin accounts."
             );
         } finally {
             setLoading(false);
@@ -147,6 +151,23 @@ const AdminManagement = () => {
         }));
     };
 
+    // Open form for editing an admin
+    const openEditForm = (admin) => {
+        setEditingAdmin(admin);
+
+        setFormData({
+            name: admin.name || "",
+            email: admin.email || "",
+            password: "",
+            role: admin.role || "admin",
+            permissions: admin.permissions || [],
+        });
+
+        setFormError("");
+        setShowPassword(false);
+        setShowForm(true);
+    };
+
     // Add or remove permissions
     const handlePermissionChange = (permission) => {
         setFormData((previous) => {
@@ -165,11 +186,12 @@ const AdminManagement = () => {
     };
 
     // Close and reset form
-    const closeForm = () => {
-        if (saving) return;
+    const closeForm = (force = false) => {
+        if (saving && !force) return;
 
         setShowForm(false);
         setFormData(initialForm);
+        setEditingAdmin(null);
         setFormError("");
         setShowPassword(false);
     };
@@ -180,6 +202,14 @@ const AdminManagement = () => {
 
         setFormError("");
         setSuccessMessage("");
+
+        const name = formData.name.trim();
+        const email = formData.email.trim().toLowerCase();
+
+        if (!name || !email) {
+            setFormError("Name and email are required.");
+            return;
+        }
 
         if (formData.password.length < 12) {
             setFormError(
@@ -192,8 +222,8 @@ const AdminManagement = () => {
             setSaving(true);
 
             const response = await api.post("/api/admin", {
-                name: formData.name.trim(),
-                email: formData.email.trim().toLowerCase(),
+                name,
+                email,
                 password: formData.password,
                 role: formData.role,
                 permissions: formData.permissions,
@@ -201,12 +231,10 @@ const AdminManagement = () => {
 
             setSuccessMessage(
                 response.data.message ||
-                "Admin account created successfully."
+                    "Admin account created successfully."
             );
 
-            setFormData(initialForm);
-            setShowPassword(false);
-            setShowForm(false);
+            closeForm(true);
 
             await fetchAdmins();
         } catch (error) {
@@ -214,16 +242,115 @@ const AdminManagement = () => {
 
             setFormError(
                 error.response?.data?.message ||
-                "Unable to create admin account. Please try again."
+                    "Unable to create admin account. Please try again."
             );
         } finally {
             setSaving(false);
         }
     };
 
+    // Update existing admin account
+    const handleUpdateAdmin = async (event) => {
+        event.preventDefault();
+
+        if (!editingAdmin) return;
+
+        const name = formData.name.trim();
+        const email = formData.email.trim().toLowerCase();
+
+        if (!name || !email) {
+            setFormError("Name and email are required.");
+            return;
+        }
+
+        try {
+            setSaving(true);
+            setFormError("");
+            setSuccessMessage("");
+
+            const response = await api.put(
+                `/api/admin/${editingAdmin._id}`,
+                {
+                    name,
+                    email,
+                    role: formData.role,
+                    permissions: formData.permissions,
+                }
+            );
+
+            setSuccessMessage(
+                response.data.message ||
+                    "Admin account updated successfully."
+            );
+
+            closeForm(true);
+
+            await fetchAdmins();
+        } catch (error) {
+            console.error("Update admin error:", error);
+
+            setFormError(
+                error.response?.data?.message ||
+                    "Failed to update admin account."
+            );
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    // Activate or deactivate admin account
+    const handleToggleStatus = async (admin) => {
+        if (admin.role === "super_admin") return;
+
+        const action = admin.isActive ? "deactivate" : "activate";
+
+        const confirmed = window.confirm(
+            `Are you sure you want to ${action} ${admin.name}'s account?`
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setStatusUpdating(admin._id);
+            setError("");
+            setSuccessMessage("");
+
+            const response = await api.patch(
+                `/api/admin/${admin._id}/status`,
+                {
+                    isActive: !admin.isActive,
+                }
+            );
+
+            setSuccessMessage(
+                response.data.message ||
+                    `Admin account ${action}d successfully.`
+            );
+
+            await fetchAdmins();
+        } catch (error) {
+            console.error("Update admin status error:", error);
+
+            setError(
+                error.response?.data?.message ||
+                    `Failed to ${action} admin account.`
+            );
+        } finally {
+            setStatusUpdating(null);
+        }
+    };
+
+    // Open form for creating a new admin
+    const openCreateForm = () => {
+        setEditingAdmin(null);
+        setFormData(initialForm);
+        setFormError("");
+        setShowPassword(false);
+        setShowForm(true);
+    };
+
     return (
         <div className="space-y-6">
-
             {/* Page Header */}
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
@@ -251,12 +378,7 @@ const AdminManagement = () => {
                     </button>
 
                     <button
-                        onClick={() => {
-                            setFormData(initialForm);
-                            setFormError("");
-                            setShowPassword(false);
-                            setShowForm(true);
-                        }}
+                        onClick={openCreateForm}
                         className="flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800"
                     >
                         <Plus size={18} />
@@ -269,6 +391,13 @@ const AdminManagement = () => {
             {successMessage && (
                 <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-medium text-green-700">
                     {successMessage}
+                </div>
+            )}
+
+            {/* Error Message */}
+            {error && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    {error}
                 </div>
             )}
 
@@ -349,7 +478,7 @@ const AdminManagement = () => {
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[750px] text-left text-sm">
+                        <table className="w-full min-w-[950px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                                 <tr>
                                     <th className="px-5 py-4">
@@ -370,6 +499,10 @@ const AdminManagement = () => {
 
                                     <th className="px-5 py-4">
                                         Last Login
+                                    </th>
+
+                                    <th className="px-5 py-4">
+                                        Actions
                                     </th>
                                 </tr>
                             </thead>
@@ -427,6 +560,67 @@ const AdminManagement = () => {
                                                   ).toLocaleString()
                                                 : "Never"}
                                         </td>
+
+                                        <td className="px-5 py-4">
+                                            {admin.role === "super_admin" ? (
+                                                <span className="text-xs font-medium text-slate-400">
+                                                    Protected
+                                                </span>
+                                            ) : (
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            openEditForm(admin)
+                                                        }
+                                                        disabled={
+                                                            saving ||
+                                                            statusUpdating !== null
+                                                        }
+                                                        className="inline-flex items-center gap-1 rounded-lg border border-blue-200 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                                                        title="Edit admin"
+                                                    >
+                                                        <Pencil size={14} />
+                                                        Edit
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            handleToggleStatus(admin)
+                                                        }
+                                                        disabled={
+                                                            saving ||
+                                                            statusUpdating !== null
+                                                        }
+                                                        className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-medium disabled:opacity-50 ${
+                                                            admin.isActive
+                                                                ? "border-red-200 text-red-700 hover:bg-red-50"
+                                                                : "border-green-200 text-green-700 hover:bg-green-50"
+                                                        }`}
+                                                        title={
+                                                            admin.isActive
+                                                                ? "Deactivate admin"
+                                                                : "Activate admin"
+                                                        }
+                                                    >
+                                                        {statusUpdating ===
+                                                        admin._id ? (
+                                                            <Loader2
+                                                                size={14}
+                                                                className="animate-spin"
+                                                            />
+                                                        ) : (
+                                                            <Power size={14} />
+                                                        )}
+
+                                                        {admin.isActive
+                                                            ? "Deactivate"
+                                                            : "Activate"}
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -435,20 +629,23 @@ const AdminManagement = () => {
                 )}
             </div>
 
-            {/* Add Admin Modal */}
+            {/* Add / Edit Admin Modal */}
             {showForm && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                     <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white shadow-2xl">
-
                         {/* Modal Header */}
                         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-800">
-                                    Create Admin Account
+                                    {editingAdmin
+                                        ? "Edit Admin Account"
+                                        : "Create Admin Account"}
                                 </h2>
 
                                 <p className="mt-1 text-sm text-slate-500">
-                                    Add an administrator with specific permissions.
+                                    {editingAdmin
+                                        ? "Update administrator details, role and permissions."
+                                        : "Add an administrator with specific permissions."}
                                 </p>
                             </div>
 
@@ -465,7 +662,11 @@ const AdminManagement = () => {
 
                         {/* Form */}
                         <form
-                            onSubmit={handleCreateAdmin}
+                            onSubmit={
+                                editingAdmin
+                                    ? handleUpdateAdmin
+                                    : handleCreateAdmin
+                            }
                             className="space-y-6 p-6"
                         >
                             {formError && (
@@ -475,7 +676,6 @@ const AdminManagement = () => {
                             )}
 
                             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-
                                 {/* Full Name */}
                                 <div>
                                     <label className="mb-2 block text-sm font-medium text-slate-700">
@@ -511,56 +711,62 @@ const AdminManagement = () => {
                                     />
                                 </div>
 
-                                {/* Password with Show/Hide Button */}
-                                <div>
-                                    <label className="mb-2 block text-sm font-medium text-slate-700">
-                                        Password *
-                                    </label>
+                                {/* Password - only when creating */}
+                                {!editingAdmin && (
+                                    <div>
+                                        <label className="mb-2 block text-sm font-medium text-slate-700">
+                                            Password *
+                                        </label>
 
-                                    <div className="relative">
-                                        <input
-                                            type={showPassword ? "text" : "password"}
-                                            name="password"
-                                            value={formData.password}
-                                            onChange={handleInputChange}
-                                            placeholder="Minimum 12 characters"
-                                            required
-                                            minLength={12}
-                                            autoComplete="new-password"
-                                            className="w-full rounded-lg border border-slate-300 px-4 py-3 pr-12 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                                        />
+                                        <div className="relative">
+                                            <input
+                                                type={
+                                                    showPassword
+                                                        ? "text"
+                                                        : "password"
+                                                }
+                                                name="password"
+                                                value={formData.password}
+                                                onChange={handleInputChange}
+                                                placeholder="Minimum 12 characters"
+                                                required
+                                                minLength={12}
+                                                autoComplete="new-password"
+                                                className="w-full rounded-lg border border-slate-300 px-4 py-3 pr-12 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                                            />
 
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setShowPassword(
-                                                    (previous) => !previous
-                                                )
-                                            }
-                                            className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-500 hover:text-blue-700"
-                                            aria-label={
-                                                showPassword
-                                                    ? "Hide password"
-                                                    : "Show password"
-                                            }
-                                            title={
-                                                showPassword
-                                                    ? "Hide password"
-                                                    : "Show password"
-                                            }
-                                        >
-                                            {showPassword ? (
-                                                <EyeOff size={20} />
-                                            ) : (
-                                                <Eye size={20} />
-                                            )}
-                                        </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setShowPassword(
+                                                        (previous) => !previous
+                                                    )
+                                                }
+                                                className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-500 hover:text-blue-700"
+                                                aria-label={
+                                                    showPassword
+                                                        ? "Hide password"
+                                                        : "Show password"
+                                                }
+                                                title={
+                                                    showPassword
+                                                        ? "Hide password"
+                                                        : "Show password"
+                                                }
+                                            >
+                                                {showPassword ? (
+                                                    <EyeOff size={20} />
+                                                ) : (
+                                                    <Eye size={20} />
+                                                )}
+                                            </button>
+                                        </div>
+
+                                        <p className="mt-1 text-xs text-slate-500">
+                                            Use at least 12 characters.
+                                        </p>
                                     </div>
-
-                                    <p className="mt-1 text-xs text-slate-500">
-                                        Use at least 12 characters.
-                                    </p>
-                                </div>
+                                )}
 
                                 {/* Admin Role */}
                                 <div>
@@ -630,9 +836,13 @@ const AdminManagement = () => {
                                                         >
                                                             <input
                                                                 type="checkbox"
-                                                                checked={formData.permissions.includes(permission)}
+                                                                checked={formData.permissions.includes(
+                                                                    permission
+                                                                )}
                                                                 onChange={() =>
-                                                                    handlePermissionChange(permission)
+                                                                    handlePermissionChange(
+                                                                        permission
+                                                                    )
                                                                 }
                                                                 className="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
                                                             />
@@ -647,7 +857,8 @@ const AdminManagement = () => {
                                 </div>
 
                                 <p className="mt-3 text-xs text-slate-500">
-                                    Selected permissions: {formData.permissions.length}
+                                    Selected permissions:{" "}
+                                    {formData.permissions.length}
                                 </p>
                             </div>
 
@@ -673,12 +884,21 @@ const AdminManagement = () => {
                                                 size={17}
                                                 className="animate-spin"
                                             />
-                                            Creating...
+                                            {editingAdmin
+                                                ? "Saving Changes..."
+                                                : "Creating..."}
                                         </>
                                     ) : (
                                         <>
-                                            <Plus size={17} />
-                                            Create Admin
+                                            {editingAdmin ? (
+                                                <Pencil size={17} />
+                                            ) : (
+                                                <Plus size={17} />
+                                            )}
+
+                                            {editingAdmin
+                                                ? "Save Changes"
+                                                : "Create Admin"}
                                         </>
                                     )}
                                 </button>
