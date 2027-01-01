@@ -11,6 +11,10 @@ const {
 
 const adminAuth = require("../middleware/adminAuth");
 
+const {
+    bookingLimiter,
+} = require("../middleware/rateLimiters");
+
 // Check permission according to the requested booking status.
 const checkBookingStatusPermission = (req, res, next) => {
     const status = req.body.status;
@@ -38,7 +42,8 @@ const checkBookingStatusPermission = (req, res, next) => {
 };
 
 // Customer: Submit a new booking request (public)
-router.post("/", createBooking);
+// Rate limit: 10 requests per 15 minutes per IP.
+router.post("/", bookingLimiter, createBooking);
 
 // Admin: View all bookings
 router.get(

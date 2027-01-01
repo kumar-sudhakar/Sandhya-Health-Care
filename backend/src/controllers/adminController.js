@@ -40,20 +40,66 @@ const ADMIN_PERMISSIONS = [
     "settings.manage",
 ];
 
+const NAME_REGEX = /^[\p{L}\p{M}]+(?:[ .'-][\p{L}\p{M}]+)*$/u;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const isValidName = (name) =>
+    typeof name === "string" &&
+    name.trim().length >= 2 &&
+    name.trim().length <= 60 &&
+    NAME_REGEX.test(name.trim());
+
+const isValidEmail = (email) =>
+    typeof email === "string" &&
+    email.trim().length <= 254 &&
+    EMAIL_REGEX.test(email.trim());
+
+const isValidPassword = (password) =>
+    typeof password === "string" &&
+    password.length >= 12 &&
+    password.length <= 128;
+
+const isValidPermissions = (permissions) =>
+    Array.isArray(permissions) &&
+    permissions.every(
+        (permission) =>
+            typeof permission === "string" &&
+            ADMIN_PERMISSIONS.includes(permission)
+    ) &&
+    new Set(permissions).size === permissions.length;
+
+const hasOnlyAllowedFields = (body, allowedFields) =>
+    Object.keys(body).every((field) => allowedFields.includes(field));
+
+const isDuplicateEmailError = (error) =>
+    error.code === 11000 && error.keyPattern?.email;
+
 // Admin login
 const adminLogin = async (req, res) => {
     try {
-        const { email, password } = req.body;
-
         if (
-            typeof email !== "string" ||
-            typeof password !== "string" ||
-            !email.trim() ||
-            !password
+            !req.body ||
+            typeof req.body !== "object" ||
+            Array.isArray(req.body) ||
+            !hasOnlyAllowedFields(req.body, ["email", "password"])
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Email and password are required.",
+                message: "Invalid login request.",
+            });
+        }
+
+        const { email, password } = req.body;
+
+        if (
+            !isValidEmail(email) ||
+            typeof password !== "string" ||
+            !password ||
+            password.length > 128
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "A valid email and password are required.",
             });
         }
 
@@ -151,30 +197,48 @@ const getAllAdmins = async (req, res) => {
 // Create an admin account
 const createAdmin = async (req, res) => {
     try {
-        const { name, email, password, role, permissions } = req.body;
-
         if (
-            typeof name !== "string" ||
-            typeof email !== "string" ||
-            typeof password !== "string" ||
-            !name.trim() ||
-            !email.trim() ||
-            !password
+            !req.body ||
+            typeof req.body !== "object" ||
+            Array.isArray(req.body) ||
+            !hasOnlyAllowedFields(req.body, [
+                "name",
+                "email",
+                "password",
+                "role",
+                "permissions",
+            ])
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Name, email and password are required.",
+                message: "Invalid admin creation request.",
             });
         }
 
-        if (password.length < 12) {
+        const { name, email, password, role, permissions } = req.body;
+
+        if (!isValidName(name)) {
             return res.status(400).json({
                 success: false,
-                message: "Password must contain at least 12 characters.",
+                message: "Name must be 2–60 characters and contain only letters, spaces, periods, apostrophes or hyphens.",
             });
         }
 
-        if (role && !ADMIN_ROLES.includes(role)) {
+        if (!isValidEmail(email)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid email address.",
+            });
+        }
+
+        if (!isValidPassword(password)) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must contain between 12 and 128 characters.",
+            });
+        }
+
+        if (role !== undefined && !ADMIN_ROLES.includes(role)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid admin role.",
@@ -183,13 +247,7 @@ const createAdmin = async (req, res) => {
 
         const assignedPermissions = permissions ?? [];
 
-        if (
-            !Array.isArray(assignedPermissions) ||
-            !assignedPermissions.every((permission) =>
-                ADMIN_PERMISSIONS.includes(permission)
-            ) ||
-            new Set(assignedPermissions).size !== assignedPermissions.length
-        ) {
+        if (!isValidPermissions(assignedPermissions)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid or duplicate permissions.",
@@ -233,6 +291,13 @@ const createAdmin = async (req, res) => {
             },
         });
     } catch (error) {
+        if (isDuplicateEmailError(error)) {
+            return res.status(409).json({
+                success: false,
+                message: "An admin account with this email already exists.",
+            });
+        }
+
         console.error("Create admin error:", error.message);
 
         return res.status(500).json({
@@ -251,6 +316,24 @@ const updateAdmin = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Invalid admin ID.",
+            });
+        }
+
+        if (
+            !req.body ||
+            typeof req.body !== "object" ||
+            Array.isArray(req.body) ||
+            !hasOnlyAllowedFields(req.body, [
+                "name",
+                "email",
+                "role",
+                "permissions",
+            ]) ||
+            Object.keys(req.body).length === 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or empty admin update request.",
             });
         }
 
@@ -273,10 +356,10 @@ const updateAdmin = async (req, res) => {
         const { name, email, role, permissions } = req.body;
 
         if (name !== undefined) {
-            if (typeof name !== "string" || !name.trim()) {
+            if (!isValidName(name)) {
                 return res.status(400).json({
                     success: false,
-                    message: "A valid name is required.",
+                    message: "Name must be 2–60 characters and contain only letters, spaces, periods, apostrophes or hyphens.",
                 });
             }
 
@@ -284,10 +367,10 @@ const updateAdmin = async (req, res) => {
         }
 
         if (email !== undefined) {
-            if (typeof email !== "string" || !email.trim()) {
+            if (!isValidEmail(email)) {
                 return res.status(400).json({
                     success: false,
-                    message: "A valid email is required.",
+                    message: "Please provide a valid email address.",
                 });
             }
 
@@ -320,13 +403,7 @@ const updateAdmin = async (req, res) => {
         }
 
         if (permissions !== undefined) {
-            if (
-                !Array.isArray(permissions) ||
-                !permissions.every((permission) =>
-                    ADMIN_PERMISSIONS.includes(permission)
-                ) ||
-                new Set(permissions).size !== permissions.length
-            ) {
+            if (!isValidPermissions(permissions)) {
                 return res.status(400).json({
                     success: false,
                     message: "Invalid or duplicate permissions.",
@@ -351,6 +428,13 @@ const updateAdmin = async (req, res) => {
             },
         });
     } catch (error) {
+        if (isDuplicateEmailError(error)) {
+            return res.status(409).json({
+                success: false,
+                message: "This email is already in use.",
+            });
+        }
+
         console.error("Update admin error:", error.message);
 
         return res.status(500).json({
@@ -364,7 +448,6 @@ const updateAdmin = async (req, res) => {
 const updateAdminStatus = async (req, res) => {
     try {
         const { id } = req.params;
-        const { isActive } = req.body;
 
         if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
@@ -372,6 +455,20 @@ const updateAdminStatus = async (req, res) => {
                 message: "Invalid admin ID.",
             });
         }
+
+        if (
+            !req.body ||
+            typeof req.body !== "object" ||
+            Array.isArray(req.body) ||
+            !hasOnlyAllowedFields(req.body, ["isActive"])
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid account status request.",
+            });
+        }
+
+        const { isActive } = req.body;
 
         if (typeof isActive !== "boolean") {
             return res.status(400).json({

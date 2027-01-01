@@ -11,6 +11,9 @@ const {
 } = require("../controllers/adminController");
 
 const adminAuth = require("../middleware/adminAuth");
+const {
+    adminLoginLimiter,
+} = require("../middleware/rateLimiters");
 
 // Only Super Admin can manage admin accounts
 const superAdminOnly = (req, res, next) => {
@@ -24,8 +27,8 @@ const superAdminOnly = (req, res, next) => {
     next();
 };
 
-// Public: Admin login
-router.post("/login", adminLogin);
+// Public: Admin login with rate limiting
+router.post("/login", adminLoginLimiter, adminLogin);
 
 // Super Admin: View all admin accounts
 router.get("/", adminAuth, superAdminOnly, getAllAdmins);
