@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 
 import Navbar from "../../components/public/Navbar";
@@ -19,6 +20,14 @@ const initialBookingForm = {
   patientRequirements: "",
 };
 
+const initialContactForm = {
+  name: "",
+  email: "",
+  phone: "",
+  subject: "",
+  message: "",
+};
+
 function HomePage() {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -28,6 +37,12 @@ function HomePage() {
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
   const [bookingSuccess, setBookingSuccess] = useState("");
+
+  // Contact form states
+  const [contactForm, setContactForm] = useState(initialContactForm);
+  const [contactLoading, setContactLoading] = useState(false);
+  const [contactError, setContactError] = useState("");
+  const [contactSuccess, setContactSuccess] = useState("");
 
   // Today's date in local YYYY-MM-DD format
   const today = new Date();
@@ -70,7 +85,7 @@ function HomePage() {
     fetchServices();
   }, []);
 
-  // Handle form input changes
+  // Handle booking form input changes
   const handleBookingChange = (e) => {
     const { name, value } = e.target;
 
@@ -149,8 +164,99 @@ function HomePage() {
     }
   };
 
+  // Handle contact form input changes
+  const handleContactChange = (e) => {
+    const { name, value } = e.target;
+
+    setContactForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+
+    setContactError("");
+    setContactSuccess("");
+  };
+
+  // Submit general contact enquiry
+  const handleContactSubmit = async (e) => {
+    e.preventDefault();
+
+    setContactError("");
+    setContactSuccess("");
+
+    const { name, email, phone, subject, message } = contactForm;
+
+    if (name.trim().length < 2 || name.trim().length > 60) {
+      setContactError("Name must contain between 2 and 60 characters.");
+      return;
+    }
+
+    if (
+      email.trim().length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
+      setContactError("Please enter a valid email address.");
+      return;
+    }
+
+    if (
+      phone.trim() &&
+      !/^[0-9+\-\s()]{7,20}$/.test(phone.trim())
+    ) {
+      setContactError("Please enter a valid phone number.");
+      return;
+    }
+
+    if (subject.trim().length < 3 || subject.trim().length > 100) {
+      setContactError(
+        "Subject must contain between 3 and 100 characters."
+      );
+      return;
+    }
+
+    if (message.trim().length < 10 || message.trim().length > 3000) {
+      setContactError(
+        "Message must contain between 10 and 3000 characters."
+      );
+      return;
+    }
+
+    try {
+      setContactLoading(true);
+
+      const response = await API.post("/api/contact", {
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        subject: subject.trim(),
+        message: message.trim(),
+      });
+
+      if (response.data.success) {
+        setContactSuccess(
+          "Your message has been sent successfully! Our team will contact you soon."
+        );
+
+        setContactForm(initialContactForm);
+      } else {
+        setContactError(
+          response.data.message || "Unable to send your message."
+        );
+      }
+    } catch (error) {
+      console.error("Contact form submission error:", error);
+
+      setContactError(
+        error.response?.data?.message ||
+          "Something went wrong. Please try again later."
+      );
+    } finally {
+      setContactLoading(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800">
+    <div className="min-h-screen bg-slate-50 text-slate-800 overflow-x-hidden">
       <Navbar />
 
       {/* HERO SECTION */}
@@ -217,15 +323,32 @@ function HomePage() {
               <span>✓ Nationwide Coverage</span>
             </div>
           </div>
+        </div>
 
-          {/* MOBILE HERO IMAGE */}
-          <div className="mt-12 overflow-hidden rounded-t-[50%] lg:hidden">
-            <img
-              src={heroHealthcare}
-              alt="Healthcare professional providing compassionate care at home"
-              className="h-[300px] sm:h-[380px] w-full object-cover object-center"
-            />
-          </div>
+        {/* MOBILE HERO IMAGE - FULL SCREEN WIDTH */}
+        <div
+          className="
+            relative
+            left-1/2
+            mt-2
+            w-screen
+            -translate-x-1/2
+            overflow-hidden
+            rounded-t-[50%]
+            lg:hidden
+          "
+        >
+          <img
+            src={heroHealthcare}
+            alt="Healthcare professional providing compassionate care at home"
+            className="
+              h-[300px]
+              sm:h-[400px]
+              w-full
+              object-cover
+              object-center
+            "
+          />
         </div>
       </section>
 
@@ -692,23 +815,192 @@ function HomePage() {
       </section>
 
       {/* CONTACT SECTION */}
-      <section id="contact" className="bg-teal-800 text-white py-16">
-        <div className="max-w-5xl mx-auto px-6 text-center">
-          <h2 className="text-3xl font-bold mb-4">
-            Need Healthcare Support at Home?
-          </h2>
+      <section id="contact" className="bg-teal-50 py-20">
+        <div className="max-w-5xl mx-auto px-6">
 
-          <p className="text-teal-100 mb-8">
-            Contact our team to discuss your healthcare requirements
-            and service availability in your location.
-          </p>
+          <div className="text-center mb-12">
+            <p className="text-teal-700 font-semibold mb-2">
+              CONTACT OUR TEAM
+            </p>
 
-          <a
-            href="#booking"
-            className="inline-block bg-white text-teal-800 font-semibold px-7 py-3 rounded-lg hover:bg-teal-50 transition"
-          >
-            Book a Service
-          </a>
+            <h2 className="text-3xl md:text-4xl font-bold text-slate-800">
+              Need Healthcare Support at Home?
+            </h2>
+
+            <p className="text-slate-600 mt-4 max-w-2xl mx-auto">
+              Have a question or need assistance? Send us your enquiry.
+              Our team will get back to you as soon as possible.
+            </p>
+          </div>
+
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-10">
+
+            <form onSubmit={handleContactSubmit} className="space-y-6">
+
+              {/* NAME AND EMAIL */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+                <div>
+                  <label
+                    htmlFor="contactName"
+                    className="block text-sm font-semibold text-slate-700 mb-2"
+                  >
+                    Full Name *
+                  </label>
+
+                  <input
+                    id="contactName"
+                    type="text"
+                    name="name"
+                    value={contactForm.name}
+                    onChange={handleContactChange}
+                    placeholder="Enter your full name"
+                    minLength={2}
+                    maxLength={60}
+                    required
+                    className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="contactEmail"
+                    className="block text-sm font-semibold text-slate-700 mb-2"
+                  >
+                    Email Address *
+                  </label>
+
+                  <input
+                    id="contactEmail"
+                    type="email"
+                    name="email"
+                    value={contactForm.email}
+                    onChange={handleContactChange}
+                    placeholder="example@email.com"
+                    maxLength={254}
+                    required
+                    className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+
+              </div>
+
+              {/* PHONE */}
+              <div>
+                <label
+                  htmlFor="contactPhone"
+                  className="block text-sm font-semibold text-slate-700 mb-2"
+                >
+                  Mobile Number (Optional)
+                </label>
+
+                <input
+                  id="contactPhone"
+                  type="tel"
+                  name="phone"
+                  value={contactForm.phone}
+                  onChange={handleContactChange}
+                  placeholder="Enter your phone number"
+                  maxLength={20}
+                  className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              {/* SUBJECT */}
+              <div>
+                <label
+                  htmlFor="contactSubject"
+                  className="block text-sm font-semibold text-slate-700 mb-2"
+                >
+                  Subject *
+                </label>
+
+                <input
+                  id="contactSubject"
+                  type="text"
+                  name="subject"
+                  value={contactForm.subject}
+                  onChange={handleContactChange}
+                  placeholder="What would you like to discuss?"
+                  minLength={3}
+                  maxLength={100}
+                  required
+                  className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              {/* MESSAGE */}
+              <div>
+                <label
+                  htmlFor="contactMessage"
+                  className="block text-sm font-semibold text-slate-700 mb-2"
+                >
+                  Your Message *
+                </label>
+
+                <textarea
+                  id="contactMessage"
+                  name="message"
+                  value={contactForm.message}
+                  onChange={handleContactChange}
+                  placeholder="Write your enquiry here..."
+                  rows={5}
+                  minLength={10}
+                  maxLength={3000}
+                  required
+                  className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-teal-500 resize-y"
+                />
+
+                <p className="text-xs text-slate-400 mt-2">
+                  {contactForm.message.length}/3000 characters
+                </p>
+              </div>
+
+              {/* PRIVACY NOTE */}
+              <p className="text-sm text-slate-500">
+                Please do not include confidential medical information
+                in this general enquiry form.
+              </p>
+
+              {/* ERROR MESSAGE */}
+              {contactError && (
+                <div
+                  role="alert"
+                  className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4"
+                >
+                  {contactError}
+                </div>
+              )}
+
+              {/* SUCCESS MESSAGE */}
+              {contactSuccess && (
+                <div
+                  role="status"
+                  className="bg-green-50 border border-green-200 text-green-700 rounded-lg p-4"
+                >
+                  <p className="font-semibold mb-1">
+                    Message Sent Successfully!
+                  </p>
+
+                  <p className="text-sm">
+                    {contactSuccess}
+                  </p>
+                </div>
+              )}
+
+              {/* SUBMIT BUTTON */}
+              <button
+                type="submit"
+                disabled={contactLoading}
+                className="w-full bg-teal-700 text-white font-semibold py-4 rounded-lg hover:bg-teal-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {contactLoading
+                  ? "Sending Message..."
+                  : "Send Message"}
+              </button>
+
+            </form>
+          </div>
         </div>
       </section>
 

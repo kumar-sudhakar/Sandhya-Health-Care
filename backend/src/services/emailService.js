@@ -1,4 +1,3 @@
-
 const nodemailer = require("nodemailer");
 
 // Create Gmail transporter
@@ -173,6 +172,108 @@ const sendBookingApprovalEmail = async ({
     };
 };
 
+// Send general contact enquiry email
+const sendContactEmail = async ({
+    name,
+    email,
+    phone,
+    subject,
+    message,
+}) => {
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+        throw new Error("Email credentials are not configured.");
+    }
+
+    const safeName = escapeHTML(name);
+    const safeEmail = escapeHTML(email);
+    const safePhone = escapeHTML(phone || "Not provided");
+    const safeSubject = escapeHTML(subject);
+    const safeMessage = escapeHTML(message).replace(/\n/g, "<br>");
+
+    const mailOptions = {
+        from: {
+            name: "Sandhya Health Care Website",
+            address: process.env.EMAIL_USER,
+        },
+
+        to: process.env.EMAIL_USER,
+
+        replyTo: {
+            name,
+            address: email,
+        },
+
+        subject: `Website Enquiry: ${subject}`,
+
+        text: `
+New contact enquiry
+
+Name: ${name}
+Email: ${email}
+Phone: ${phone || "Not provided"}
+Subject: ${subject}
+
+Message:
+${message}
+        `,
+
+        html: `
+            <div style="
+                font-family: Arial, sans-serif;
+                max-width: 600px;
+                margin: auto;
+                padding: 25px;
+                color: #334155;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+            ">
+                <h2 style="color: #0f766e;">
+                    Sandhya Health Care Private Limited
+                </h2>
+
+                <h3>New Website Contact Enquiry</h3>
+
+                <div style="
+                    background: #f8fafc;
+                    padding: 18px;
+                    border-radius: 8px;
+                    margin: 20px 0;
+                ">
+                    <p><strong>Name:</strong> ${safeName}</p>
+                    <p><strong>Email:</strong> ${safeEmail}</p>
+                    <p><strong>Phone:</strong> ${safePhone}</p>
+                    <p><strong>Subject:</strong> ${safeSubject}</p>
+                </div>
+
+                <h3>Message</h3>
+
+                <p style="
+                    line-height: 1.7;
+                    white-space: normal;
+                    overflow-wrap: anywhere;
+                ">
+                    ${safeMessage}
+                </p>
+
+                <hr style="border: 0; border-top: 1px solid #e2e8f0;">
+
+                <p style="font-size: 12px; color: #64748b;">
+                    This enquiry was submitted through the
+                    Sandhya Health Care website.
+                </p>
+            </div>
+        `,
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+
+    return {
+        messageId: info.messageId,
+        accepted: info.accepted,
+    };
+};
+
 module.exports = {
     sendBookingApprovalEmail,
+    sendContactEmail,
 };

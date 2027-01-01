@@ -6,6 +6,7 @@ const serviceRoute = require("./routes/serviceRoute");
 const bookingRoute = require("./routes/bookingRoute");
 const adminRoute = require("./routes/adminRoute");
 const bookingVerificationRoute = require("./routes/bookingVerificationRoute");
+const contactRoute = require("./routes/contactRoute");
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use("/api/services", serviceRoute);
 app.use("/api/bookings", bookingRoute);
 app.use("/api/admin", adminRoute);
 app.use("/api/booking-verification", bookingVerificationRoute);
+app.use("/api/contact", contactRoute);
 
 // Root health check
 app.get("/", (req, res) => {

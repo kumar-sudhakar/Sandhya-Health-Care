@@ -1,3 +1,4 @@
+
 const { rateLimit } = require("express-rate-limit");
 
 // Admin login: maximum 5 attempts per 15 minutes per IP.
@@ -24,6 +25,18 @@ const bookingLimiter = rateLimit({
     },
 });
 
+// Public contact form: maximum 5 messages per 15 minutes per IP.
+const contactLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: "Too many contact messages. Please try again after 15 minutes.",
+    },
+});
+
 // Public employee QR verification: maximum 30 requests per 15 minutes per IP.
 const verificationLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -39,5 +52,6 @@ const verificationLimiter = rateLimit({
 module.exports = {
     adminLoginLimiter,
     bookingLimiter,
+    contactLimiter,
     verificationLimiter,
 };
