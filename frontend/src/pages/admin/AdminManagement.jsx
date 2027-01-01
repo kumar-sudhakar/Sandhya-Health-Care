@@ -14,6 +14,7 @@ import {
     Pencil,
     Power,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import api from "../../services/api";
 
 const permissionGroups = [
@@ -102,8 +103,10 @@ const AdminManagement = () => {
     const [statusUpdating, setStatusUpdating] = useState(null);
 
     const [formError, setFormError] = useState("");
-    const [successMessage, setSuccessMessage] = useState("");
     const [showPassword, setShowPassword] = useState(false);
+
+    // Custom confirmation modal state
+    const [confirmingAdmin, setConfirmingAdmin] = useState(null);
 
     // Fetch all admin accounts
     const fetchAdmins = async () => {
@@ -201,7 +204,6 @@ const AdminManagement = () => {
         event.preventDefault();
 
         setFormError("");
-        setSuccessMessage("");
 
         const name = formData.name.trim();
         const email = formData.email.trim().toLowerCase();
@@ -229,7 +231,7 @@ const AdminManagement = () => {
                 permissions: formData.permissions,
             });
 
-            setSuccessMessage(
+            toast.success(
                 response.data.message ||
                     "Admin account created successfully."
             );
@@ -240,7 +242,7 @@ const AdminManagement = () => {
         } catch (error) {
             console.error("Create admin error:", error);
 
-            setFormError(
+            toast.error(
                 error.response?.data?.message ||
                     "Unable to create admin account. Please try again."
             );
@@ -266,7 +268,6 @@ const AdminManagement = () => {
         try {
             setSaving(true);
             setFormError("");
-            setSuccessMessage("");
 
             const response = await api.put(
                 `/api/admin/${editingAdmin._id}`,
@@ -278,7 +279,7 @@ const AdminManagement = () => {
                 }
             );
 
-            setSuccessMessage(
+            toast.success(
                 response.data.message ||
                     "Admin account updated successfully."
             );
@@ -289,7 +290,7 @@ const AdminManagement = () => {
         } catch (error) {
             console.error("Update admin error:", error);
 
-            setFormError(
+            toast.error(
                 error.response?.data?.message ||
                     "Failed to update admin account."
             );
@@ -298,22 +299,24 @@ const AdminManagement = () => {
         }
     };
 
-    // Activate or deactivate admin account
-    const handleToggleStatus = async (admin) => {
+    // Open custom confirmation modal
+    const handleToggleStatus = (admin) => {
         if (admin.role === "super_admin") return;
 
+        setConfirmingAdmin(admin);
+    };
+
+    // Confirm and update admin account status
+    const confirmToggleStatus = async () => {
+        if (!confirmingAdmin || statusUpdating) return;
+
+        const admin = confirmingAdmin;
         const action = admin.isActive ? "deactivate" : "activate";
-
-        const confirmed = window.confirm(
-            `Are you sure you want to ${action} ${admin.name}'s account?`
-        );
-
-        if (!confirmed) return;
 
         try {
             setStatusUpdating(admin._id);
             setError("");
-            setSuccessMessage("");
+            setConfirmingAdmin(null);
 
             const response = await api.patch(
                 `/api/admin/${admin._id}/status`,
@@ -322,7 +325,7 @@ const AdminManagement = () => {
                 }
             );
 
-            setSuccessMessage(
+            toast.success(
                 response.data.message ||
                     `Admin account ${action}d successfully.`
             );
@@ -331,7 +334,7 @@ const AdminManagement = () => {
         } catch (error) {
             console.error("Update admin status error:", error);
 
-            setError(
+            toast.error(
                 error.response?.data?.message ||
                     `Failed to ${action} admin account.`
             );
@@ -386,13 +389,6 @@ const AdminManagement = () => {
                     </button>
                 </div>
             </div>
-
-            {/* Success Message */}
-            {successMessage && (
-                <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-medium text-green-700">
-                    {successMessage}
-                </div>
-            )}
 
             {/* Error Message */}
             {error && (
@@ -904,6 +900,75 @@ const AdminManagement = () => {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Activate / Deactivate Confirmation Modal */}
+            {confirmingAdmin && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+                        <div className="flex items-center gap-3">
+                            <div
+                                className={`flex h-12 w-12 items-center justify-center rounded-full ${
+                                    confirmingAdmin.isActive
+                                        ? "bg-red-100 text-red-600"
+                                        : "bg-green-100 text-green-600"
+                                }`}
+                            >
+                                <Power size={23} />
+                            </div>
+
+                            <div>
+                                <h2 className="text-lg font-bold text-slate-800">
+                                    {confirmingAdmin.isActive
+                                        ? "Deactivate Admin?"
+                                        : "Activate Admin?"}
+                                </h2>
+
+                                <p className="text-sm text-slate-500">
+                                    Please confirm this action.
+                                </p>
+                            </div>
+                        </div>
+
+                        <p className="mt-5 text-sm leading-6 text-slate-600">
+                            Are you sure you want to{" "}
+                            <strong>
+                                {confirmingAdmin.isActive
+                                    ? "deactivate"
+                                    : "activate"}
+                            </strong>{" "}
+                            the account of{" "}
+                            <strong>{confirmingAdmin.name}</strong>?
+                            {confirmingAdmin.isActive &&
+                                " They will no longer be able to access the admin panel."}
+                        </p>
+
+                        <div className="mt-7 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setConfirmingAdmin(null)}
+                                className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={confirmToggleStatus}
+                                disabled={statusUpdating !== null}
+                                className={`rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60 ${
+                                    confirmingAdmin.isActive
+                                        ? "bg-red-600 hover:bg-red-700"
+                                        : "bg-green-600 hover:bg-green-700"
+                                }`}
+                            >
+                                {confirmingAdmin.isActive
+                                    ? "Yes, Deactivate"
+                                    : "Yes, Activate"}
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
