@@ -14,7 +14,7 @@ const {
 } = require("../services/emailService");
 
 // Create a new booking
-const createBooking = async (req, res) => {
+const createBooking = async (req, res, next) => {
     try {
         const {
             service,
@@ -259,17 +259,12 @@ const createBooking = async (req, res) => {
             booking,
         });
     } catch (error) {
-        console.error("Create booking error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to submit booking request.",
-        });
+        return next(error);
     }
 };
 
 // Get all bookings (Admin)
-const getAllBookings = async (req, res) => {
+const getAllBookings = async (req, res, next) => {
     try {
         const bookings = await Booking.find()
             .populate("service", "name category")
@@ -281,17 +276,12 @@ const getAllBookings = async (req, res) => {
             bookings,
         });
     } catch (error) {
-        console.error("Get all bookings error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to fetch bookings.",
-        });
+        return next(error);
     }
 };
 
 // Get a single booking by ID (Admin)
-const getBookingById = async (req, res) => {
+const getBookingById = async (req, res, next) => {
     try {
         const { id } = req.params;
 
@@ -317,17 +307,12 @@ const getBookingById = async (req, res) => {
             booking,
         });
     } catch (error) {
-        console.error("Get booking by ID error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to fetch booking details.",
-        });
+        return next(error);
     }
 };
 
 // Update booking status (Admin)
-const updateBookingStatus = async (req, res) => {
+const updateBookingStatus = async (req, res, next) => {
     try {
         const { id } = req.params;
         const { status, finalPrice } = req.body;
@@ -468,12 +453,7 @@ const updateBookingStatus = async (req, res) => {
             verification,
         });
     } catch (error) {
-        console.error("Update booking status error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to update booking status.",
-        });
+        return next(error);
     }
 };
 

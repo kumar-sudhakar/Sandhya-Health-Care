@@ -3,7 +3,7 @@ const crypto = require("crypto");
 const Booking = require("../models/bookingModel");
 
 // Public booking verification
-const verifyBooking = async (req, res) => {
+const verifyBooking = async (req, res, next) => {
     try {
         const { token } = req.params;
 
@@ -57,12 +57,7 @@ const verifyBooking = async (req, res) => {
             },
         });
     } catch (error) {
-        console.error("Booking verification error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to verify booking.",
-        });
+        return next(error);
     }
 };
 

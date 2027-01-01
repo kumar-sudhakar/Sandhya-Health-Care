@@ -75,7 +75,7 @@ const isDuplicateEmailError = (error) =>
     error.code === 11000 && error.keyPattern?.email;
 
 // Admin login
-const adminLogin = async (req, res) => {
+const adminLogin = async (req, res, next) => {
     try {
         if (
             !req.body ||
@@ -164,17 +164,12 @@ const adminLogin = async (req, res) => {
             },
         });
     } catch (error) {
-        console.error("Admin login error:", error.message);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to log in.",
-        });
+        return next(error);
     }
 };
 
 // Get all admin accounts
-const getAllAdmins = async (req, res) => {
+const getAllAdmins = async (req, res, next) => {
     try {
         const admins = await Admin.find()
             .select("-password")
@@ -185,17 +180,12 @@ const getAllAdmins = async (req, res) => {
             admins,
         });
     } catch (error) {
-        console.error("Get admins error:", error.message);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to retrieve admin accounts.",
-        });
+        return next(error);
     }
 };
 
 // Create an admin account
-const createAdmin = async (req, res) => {
+const createAdmin = async (req, res, next) => {
     try {
         if (
             !req.body ||
@@ -298,17 +288,12 @@ const createAdmin = async (req, res) => {
             });
         }
 
-        console.error("Create admin error:", error.message);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to create admin account.",
-        });
+        return next(error);
     }
 };
 
 // Update admin details, role and permissions
-const updateAdmin = async (req, res) => {
+const updateAdmin = async (req, res, next) => {
     try {
         const { id } = req.params;
 
@@ -435,17 +420,12 @@ const updateAdmin = async (req, res) => {
             });
         }
 
-        console.error("Update admin error:", error.message);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to update admin account.",
-        });
+        return next(error);
     }
 };
 
 // Activate or deactivate an admin account
-const updateAdminStatus = async (req, res) => {
+const updateAdminStatus = async (req, res, next) => {
     try {
         const { id } = req.params;
 
@@ -515,12 +495,7 @@ const updateAdminStatus = async (req, res) => {
             },
         });
     } catch (error) {
-        console.error("Update admin status error:", error.message);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to update admin account status.",
-        });
+        return next(error);
     }
 };
 

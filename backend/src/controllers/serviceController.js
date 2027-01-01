@@ -36,7 +36,7 @@ const isDuplicateServiceError = (error) =>
     error.code === 11000 && error.keyPattern?.name;
 
 // GET all active services
-const getServices = async (req, res) => {
+const getServices = async (req, res, next) => {
     try {
         const services = await Service.find({ isActive: true });
 
@@ -46,17 +46,12 @@ const getServices = async (req, res) => {
             services,
         });
     } catch (error) {
-        console.error("Get services error:", error.message);
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to fetch services",
-        });
+        return next(error);
     }
 };
 
 // POST create a new service
-const createService = async (req, res) => {
+const createService = async (req, res, next) => {
     try {
         if (
             !req.body ||
@@ -120,17 +115,12 @@ const createService = async (req, res) => {
             });
         }
 
-        console.error("Create service error:", error.message);
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to create service",
-        });
+        return next(error);
     }
 };
 
 // PUT update an existing service
-const updateService = async (req, res) => {
+const updateService = async (req, res, next) => {
     try {
         const { id } = req.params;
 
@@ -230,17 +220,12 @@ const updateService = async (req, res) => {
             });
         }
 
-        console.error("Update service error:", error.message);
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to update service",
-        });
+        return next(error);
     }
 };
 
 // DELETE a service (Soft Delete)
-const deleteService = async (req, res) => {
+const deleteService = async (req, res, next) => {
     try {
         const { id } = req.params;
 
@@ -270,12 +255,7 @@ const deleteService = async (req, res) => {
             service,
         });
     } catch (error) {
-        console.error("Delete service error:", error.message);
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to delete service",
-        });
+        return next(error);
     }
 };
 
