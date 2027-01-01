@@ -2,12 +2,45 @@
 const mongoose = require("mongoose");
 const Service = require("../models/serviceModel");
 
+const CREATE_FIELDS = ["name", "description", "category", "image"];
+const UPDATE_FIELDS = ["name", "description", "category", "image"];
+
+const hasOnlyAllowedFields = (body, allowedFields) =>
+    Object.keys(body).every((field) => allowedFields.includes(field));
+
+const validateText = (value, min, max) =>
+    typeof value === "string" &&
+    value.trim().length >= min &&
+    value.trim().length <= max;
+
+const isValidImageUrl = (value) => {
+    if (typeof value !== "string") return false;
+
+    if (!value.trim()) return true;
+
+    try {
+        const url = new URL(value.trim());
+
+        return (
+            ["http:", "https:"].includes(url.protocol) &&
+            Boolean(url.hostname) &&
+            !url.username &&
+            !url.password
+        );
+    } catch {
+        return false;
+    }
+};
+
+const isDuplicateServiceError = (error) =>
+    error.code === 11000 && error.keyPattern?.name;
+
 // GET all active services
 const getServices = async (req, res) => {
     try {
         const services = await Service.find({ isActive: true });
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             count: services.length,
             services,
@@ -15,7 +48,7 @@ const getServices = async (req, res) => {
     } catch (error) {
         console.error("Get services error:", error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Failed to fetch services",
         });
@@ -25,24 +58,45 @@ const getServices = async (req, res) => {
 // POST create a new service
 const createService = async (req, res) => {
     try {
-        const { name, description, category, image } = req.body;
-
-        if (!name || !description || !category) {
-            return res.status(400).json({
-                success: false,
-                message: "Name, description and category are required",
-            });
-        }
-
         if (
-            typeof name !== "string" ||
-            typeof description !== "string" ||
-            typeof category !== "string" ||
-            (image !== undefined && typeof image !== "string")
+            !req.body ||
+            typeof req.body !== "object" ||
+            Array.isArray(req.body) ||
+            !hasOnlyAllowedFields(req.body, CREATE_FIELDS)
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid field types",
+                message: "Invalid service creation request.",
+            });
+        }
+
+        const { name, description, category, image } = req.body;
+
+        if (!validateText(name, 2, 100)) {
+            return res.status(400).json({
+                success: false,
+                message: "Service name must contain 2–100 characters.",
+            });
+        }
+
+        if (!validateText(description, 10, 2000)) {
+            return res.status(400).json({
+                success: false,
+                message: "Description must contain 10–2000 characters.",
+            });
+        }
+
+        if (!validateText(category, 2, 60)) {
+            return res.status(400).json({
+                success: false,
+                message: "Category must contain 2–60 characters.",
+            });
+        }
+
+        if (image !== undefined && !isValidImageUrl(image)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid HTTP or HTTPS image URL.",
             });
         }
 
@@ -53,28 +107,32 @@ const createService = async (req, res) => {
             image: image?.trim() || "",
         });
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
             message: "Service created successfully",
             service,
         });
-
     } catch (error) {
+        if (isDuplicateServiceError(error)) {
+            return res.status(409).json({
+                success: false,
+                message: "A service with this name already exists.",
+            });
+        }
+
         console.error("Create service error:", error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Failed to create service",
         });
     }
 };
 
-
 // PUT update an existing service
 const updateService = async (req, res) => {
     try {
         const { id } = req.params;
-        const { name, description, category, image } = req.body;
 
         if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
@@ -83,14 +141,27 @@ const updateService = async (req, res) => {
             });
         }
 
+        if (
+            !req.body ||
+            typeof req.body !== "object" ||
+            Array.isArray(req.body) ||
+            !hasOnlyAllowedFields(req.body, UPDATE_FIELDS) ||
+            Object.keys(req.body).length === 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or empty service update request.",
+            });
+        }
+
+        const { name, description, category, image } = req.body;
         const updates = {};
 
-        // Validate and prepare required fields
         if (name !== undefined) {
-            if (typeof name !== "string" || !name.trim()) {
+            if (!validateText(name, 2, 100)) {
                 return res.status(400).json({
                     success: false,
-                    message: "Service name cannot be empty",
+                    message: "Service name must contain 2–100 characters.",
                 });
             }
 
@@ -98,10 +169,10 @@ const updateService = async (req, res) => {
         }
 
         if (description !== undefined) {
-            if (typeof description !== "string" || !description.trim()) {
+            if (!validateText(description, 10, 2000)) {
                 return res.status(400).json({
                     success: false,
-                    message: "Description cannot be empty",
+                    message: "Description must contain 10–2000 characters.",
                 });
             }
 
@@ -109,33 +180,25 @@ const updateService = async (req, res) => {
         }
 
         if (category !== undefined) {
-            if (typeof category !== "string" || !category.trim()) {
+            if (!validateText(category, 2, 60)) {
                 return res.status(400).json({
                     success: false,
-                    message: "Category cannot be empty",
+                    message: "Category must contain 2–60 characters.",
                 });
             }
 
             updates.category = category.trim();
         }
 
-        // Image is optional, so an empty string is allowed
         if (image !== undefined) {
-            if (typeof image !== "string") {
+            if (!isValidImageUrl(image)) {
                 return res.status(400).json({
                     success: false,
-                    message: "Invalid image URL",
+                    message: "Please provide a valid HTTP or HTTPS image URL.",
                 });
             }
 
             updates.image = image.trim();
-        }
-
-        if (Object.keys(updates).length === 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Please provide at least one field to update",
-            });
         }
 
         const service = await Service.findByIdAndUpdate(
@@ -154,29 +217,33 @@ const updateService = async (req, res) => {
             });
         }
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             message: "Service updated successfully",
             service,
         });
-
     } catch (error) {
+        if (isDuplicateServiceError(error)) {
+            return res.status(409).json({
+                success: false,
+                message: "A service with this name already exists.",
+            });
+        }
+
         console.error("Update service error:", error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Failed to update service",
         });
     }
 };
 
-
 // DELETE a service (Soft Delete)
 const deleteService = async (req, res) => {
     try {
         const { id } = req.params;
 
-        // Validate MongoDB ID
         if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
                 success: false,
@@ -184,11 +251,10 @@ const deleteService = async (req, res) => {
             });
         }
 
-        // Find service and mark it inactive
         const service = await Service.findByIdAndUpdate(
             id,
             { isActive: false },
-            { new: true }
+            { new: true, runValidators: true }
         );
 
         if (!service) {
@@ -198,14 +264,15 @@ const deleteService = async (req, res) => {
             });
         }
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             message: "Service deleted successfully",
             service,
         });
-
     } catch (error) {
-        res.status(500).json({
+        console.error("Delete service error:", error.message);
+
+        return res.status(500).json({
             success: false,
             message: "Failed to delete service",
         });

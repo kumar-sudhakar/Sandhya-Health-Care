@@ -1,6 +1,15 @@
 
 import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, X, RefreshCw, BriefcaseBusiness } from "lucide-react";
+import {
+    Plus,
+    Pencil,
+    Trash2,
+    X,
+    RefreshCw,
+    BriefcaseBusiness,
+    CheckCircle,
+    AlertCircle,
+} from "lucide-react";
 import API from "../../services/api";
 
 const initialForm = {
@@ -17,21 +26,39 @@ function Services() {
     const [showForm, setShowForm] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
 
+    // Toast notification state
+    const [toast, setToast] = useState(null);
+
+    // Display toast notification
+    const showToast = (type, message) => {
+        setToast({ type, message });
+    };
+
+    // Automatically dismiss toast after 3.5 seconds
+    useEffect(() => {
+        if (!toast) return;
+
+        const timer = setTimeout(() => {
+            setToast(null);
+        }, 3500);
+
+        return () => clearTimeout(timer);
+    }, [toast]);
+
+    // Fetch services
     const fetchServices = async () => {
         try {
             setLoading(true);
-            setError("");
 
             const response = await API.get("/api/services");
 
             setServices(response.data.services || []);
         } catch (err) {
-            setError(
+            showToast(
+                "error",
                 err.response?.data?.message ||
-                "Unable to load services. Please try again."
+                    "Unable to load services. Please try again."
             );
         } finally {
             setLoading(false);
@@ -42,6 +69,7 @@ function Services() {
         fetchServices();
     }, []);
 
+    // Handle form input changes
     const handleChange = (e) => {
         const { name, value } = e.target;
 
@@ -51,14 +79,14 @@ function Services() {
         }));
     };
 
+    // Open add service form
     const openAddForm = () => {
         setEditingService(null);
         setForm(initialForm);
-        setError("");
-        setSuccess("");
         setShowForm(true);
     };
 
+    // Open edit service form
     const openEditForm = (service) => {
         setEditingService(service);
 
@@ -69,24 +97,22 @@ function Services() {
             image: service.image || "",
         });
 
-        setError("");
-        setSuccess("");
         setShowForm(true);
     };
 
+    // Close form
     const closeForm = () => {
         setShowForm(false);
         setEditingService(null);
         setForm(initialForm);
     };
 
+    // Create or update service
     const handleSubmit = async (e) => {
         e.preventDefault();
 
         try {
             setSaving(true);
-            setError("");
-            setSuccess("");
 
             if (editingService) {
                 await API.put(
@@ -94,25 +120,33 @@ function Services() {
                     form
                 );
 
-                setSuccess("Service updated successfully.");
+                showToast(
+                    "success",
+                    "Service updated successfully."
+                );
             } else {
                 await API.post("/api/services", form);
 
-                setSuccess("Service added successfully.");
+                showToast(
+                    "success",
+                    "Service added successfully."
+                );
             }
 
             closeForm();
             await fetchServices();
         } catch (err) {
-            setError(
+            showToast(
+                "error",
                 err.response?.data?.message ||
-                "Something went wrong. Please try again."
+                    "Something went wrong. Please try again."
             );
         } finally {
             setSaving(false);
         }
     };
 
+    // Delete (soft delete) service
     const handleDelete = async (service) => {
         const confirmed = window.confirm(
             `Are you sure you want to deactivate "${service.name}"?`
@@ -121,23 +155,65 @@ function Services() {
         if (!confirmed) return;
 
         try {
-            setError("");
-            setSuccess("");
-
             await API.delete(`/api/services/${service._id}`);
 
-            setSuccess("Service deactivated successfully.");
+            showToast(
+                "success",
+                "Service deactivated successfully."
+            );
+
             await fetchServices();
         } catch (err) {
-            setError(
+            showToast(
+                "error",
                 err.response?.data?.message ||
-                "Unable to deactivate this service."
+                    "Unable to deactivate this service."
             );
         }
     };
 
     return (
         <div className="space-y-6">
+
+            {/* Toast Notification */}
+            {toast && (
+                <div
+                    role={toast.type === "error" ? "alert" : "status"}
+                    className={`fixed top-5 right-5 z-[100] w-[calc(100%-2.5rem)] sm:w-auto sm:min-w-[320px] max-w-md flex items-start gap-3 px-4 py-3 rounded-xl shadow-lg border animate-in slide-in-from-top-2 ${
+                        toast.type === "success"
+                            ? "bg-white border-green-200 text-green-700"
+                            : "bg-white border-red-200 text-red-700"
+                    }`}
+                >
+                    <div className="mt-0.5 shrink-0">
+                        {toast.type === "success" ? (
+                            <CheckCircle
+                                size={21}
+                                className="text-green-600"
+                            />
+                        ) : (
+                            <AlertCircle
+                                size={21}
+                                className="text-red-600"
+                            />
+                        )}
+                    </div>
+
+                    <p className="flex-1 text-sm font-medium leading-5">
+                        {toast.message}
+                    </p>
+
+                    <button
+                        type="button"
+                        onClick={() => setToast(null)}
+                        className="shrink-0 text-slate-400 hover:text-slate-700"
+                        aria-label="Close notification"
+                    >
+                        <X size={18} />
+                    </button>
+                </div>
+            )}
+
             {/* Page Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
@@ -156,7 +232,10 @@ function Services() {
                         disabled={loading}
                         className="flex items-center gap-2 border border-slate-300 text-slate-700 px-4 py-2.5 rounded-lg hover:bg-slate-50 disabled:opacity-50"
                     >
-                        <RefreshCw size={17} />
+                        <RefreshCw
+                            size={17}
+                            className={loading ? "animate-spin" : ""}
+                        />
                         Refresh
                     </button>
 
@@ -169,19 +248,6 @@ function Services() {
                     </button>
                 </div>
             </div>
-
-            {/* Feedback Messages */}
-            {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-                    {error}
-                </div>
-            )}
-
-            {success && (
-                <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
-                    {success}
-                </div>
-            )}
 
             {/* Services Count */}
             <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-center gap-4">
@@ -205,7 +271,9 @@ function Services() {
                 <div className="bg-white border border-slate-200 rounded-xl p-6">
                     <div className="flex items-center justify-between mb-5">
                         <h2 className="text-lg font-semibold text-slate-800">
-                            {editingService ? "Edit Service" : "Add New Service"}
+                            {editingService
+                                ? "Edit Service"
+                                : "Add New Service"}
                         </h2>
 
                         <button
@@ -217,7 +285,10 @@ function Services() {
                         </button>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form
+                        onSubmit={handleSubmit}
+                        className="space-y-4"
+                    >
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-sm font-medium text-slate-700 mb-2">
@@ -231,6 +302,8 @@ function Services() {
                                     onChange={handleChange}
                                     placeholder="e.g. Baby Care"
                                     required
+                                    minLength={2}
+                                    maxLength={100}
                                     className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
                                 />
                             </div>
@@ -247,6 +320,8 @@ function Services() {
                                     onChange={handleChange}
                                     placeholder="e.g. Baby Care"
                                     required
+                                    minLength={2}
+                                    maxLength={60}
                                     className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
                                 />
                             </div>
@@ -264,6 +339,8 @@ function Services() {
                                 placeholder="Describe the healthcare service..."
                                 rows={4}
                                 required
+                                minLength={10}
+                                maxLength={2000}
                                 className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
                             />
                         </div>
@@ -329,16 +406,30 @@ function Services() {
                         <table className="w-full text-left min-w-[700px]">
                             <thead className="bg-slate-50 text-slate-600 text-sm">
                                 <tr>
-                                    <th className="px-5 py-4">Service</th>
-                                    <th className="px-5 py-4">Category</th>
-                                    <th className="px-5 py-4">Description</th>
-                                    <th className="px-5 py-4 text-center">Actions</th>
+                                    <th className="px-5 py-4">
+                                        Service
+                                    </th>
+
+                                    <th className="px-5 py-4">
+                                        Category
+                                    </th>
+
+                                    <th className="px-5 py-4">
+                                        Description
+                                    </th>
+
+                                    <th className="px-5 py-4 text-center">
+                                        Actions
+                                    </th>
                                 </tr>
                             </thead>
 
                             <tbody className="divide-y divide-slate-100">
                                 {services.map((service) => (
-                                    <tr key={service._id} className="hover:bg-slate-50">
+                                    <tr
+                                        key={service._id}
+                                        className="hover:bg-slate-50"
+                                    >
                                         <td className="px-5 py-4">
                                             <div className="flex items-center gap-3">
                                                 {service.image ? (
@@ -372,7 +463,9 @@ function Services() {
                                         <td className="px-5 py-4">
                                             <div className="flex items-center justify-center gap-3">
                                                 <button
-                                                    onClick={() => openEditForm(service)}
+                                                    onClick={() =>
+                                                        openEditForm(service)
+                                                    }
                                                     title="Edit service"
                                                     className="text-blue-600 hover:text-blue-800"
                                                 >
@@ -380,7 +473,9 @@ function Services() {
                                                 </button>
 
                                                 <button
-                                                    onClick={() => handleDelete(service)}
+                                                    onClick={() =>
+                                                        handleDelete(service)
+                                                    }
                                                     title="Deactivate service"
                                                     className="text-red-600 hover:text-red-800"
                                                 >
