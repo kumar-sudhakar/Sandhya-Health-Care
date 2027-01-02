@@ -7,6 +7,7 @@ import HeroSection from "../../components/public/HeroSection";
 import ServicesSection from "../../components/public/ServicesSection";
 import BookingSection from "../../components/public/BookingSection";
 import AboutSection from "../../components/public/AboutSection";
+import CertificationsSection from "../../components/public/CertificationsSection";
 import ContactSection from "../../components/public/ContactSection";
 
 import API from "../../services/api";
@@ -288,6 +289,8 @@ function HomePage() {
       />
 
       <AboutSection />
+
+      <CertificationsSection />
 
       <ContactSection
         contactForm={contactForm}
