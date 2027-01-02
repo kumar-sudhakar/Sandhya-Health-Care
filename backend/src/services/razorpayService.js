@@ -107,6 +107,12 @@ const verifyWebhookSignature = ({
     const webhookSecret =
         process.env.RAZORPAY_WEBHOOK_SECRET;
 
+    // Safe diagnostic: never log the actual secret.
+    console.log(
+        "[Razorpay] Webhook secret configured:",
+        Boolean(webhookSecret)
+    );
+
     if (!webhookSecret) {
         throw new Error(
             "Razorpay webhook secret is not configured."
