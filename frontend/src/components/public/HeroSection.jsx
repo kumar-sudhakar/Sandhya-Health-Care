@@ -1,5 +1,5 @@
 
-import heroHealthcare from "../../assets/hero-healthcare.png";
+import heroHealthcare from "../../assets/hero-healthcare.webp";
 
 function HeroSection() {
   return (

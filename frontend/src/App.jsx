@@ -6,21 +6,50 @@ import {
     Navigate,
 } from "react-router-dom";
 
+import {
+    lazy,
+    Suspense,
+} from "react";
+
 import { Toaster } from "react-hot-toast";
 
-// Public Pages
-import BookingVerification from "./pages/public/BookingVerification";
-import HomePage from "./pages/public/HomePage";
+// Common Components
+import Loader from "./components/common/Loader";
 
-// Admin Pages
-import AdminLogin from "./pages/admin/AdminLogin";
-import Dashboard from "./pages/admin/Dashboard";
-import Bookings from "./pages/admin/Bookings";
-import Services from "./pages/admin/Services";
-import AdminManagement from "./pages/admin/AdminManagement";
+// Lazy-loaded Public Pages
+const BookingVerification = lazy(
+    () => import("./pages/public/BookingVerification")
+);
 
-// Admin Components
-import AdminLayout from "./components/admin/AdminLayout";
+const HomePage = lazy(
+    () => import("./pages/public/HomePage")
+);
+
+// Lazy-loaded Admin Pages
+const AdminLogin = lazy(
+    () => import("./pages/admin/AdminLogin")
+);
+
+const Dashboard = lazy(
+    () => import("./pages/admin/Dashboard")
+);
+
+const Bookings = lazy(
+    () => import("./pages/admin/Bookings")
+);
+
+const Services = lazy(
+    () => import("./pages/admin/Services")
+);
+
+const AdminManagement = lazy(
+    () => import("./pages/admin/AdminManagement")
+);
+
+// Lazy-loaded Admin Components
+const AdminLayout = lazy(
+    () => import("./components/admin/AdminLayout")
+);
 
 // Route Protection
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -58,59 +87,69 @@ function App() {
             />
 
             <BrowserRouter>
-                <Routes>
-                    {/* Public Website */}
-                    <Route
-                        path="/"
-                        element={<HomePage />}
-                    />
-
-                    {/* Public Booking QR Verification */}
-                    <Route
-                        path="/booking/verify/:token"
-                        element={<BookingVerification />}
-                    />
-
-                    {/* Admin Login */}
-                    <Route
-                        path="/admin/login"
-                        element={<AdminLogin />}
-                    />
-
-                    {/* Protected Admin Routes */}
-                    <Route element={<ProtectedRoute />}>
+                <Suspense
+                    fallback={
+                        <Loader
+                            fullScreen
+                            size="lg"
+                            text="Loading page..."
+                        />
+                    }
+                >
+                    <Routes>
+                        {/* Public Website */}
                         <Route
-                            path="/admin"
-                            element={<AdminLayout />}
-                        >
-                            <Route
-                                path="dashboard"
-                                element={<Dashboard />}
-                            />
+                            path="/"
+                            element={<HomePage />}
+                        />
 
-                            <Route
-                                path="bookings"
-                                element={<Bookings />}
-                            />
+                        {/* Public Booking QR Verification */}
+                        <Route
+                            path="/booking/verify/:token"
+                            element={<BookingVerification />}
+                        />
 
-                            <Route
-                                path="services"
-                                element={<Services />}
-                            />
+                        {/* Admin Login */}
+                        <Route
+                            path="/admin/login"
+                            element={<AdminLogin />}
+                        />
 
+                        {/* Protected Admin Routes */}
+                        <Route element={<ProtectedRoute />}>
                             <Route
-                                path="admins"
-                                element={<AdminManagement />}
-                            />
+                                path="/admin"
+                                element={<AdminLayout />}
+                            >
+                                <Route
+                                    path="dashboard"
+                                    element={<Dashboard />}
+                                />
+
+                                <Route
+                                    path="bookings"
+                                    element={<Bookings />}
+                                />
+
+                                <Route
+                                    path="services"
+                                    element={<Services />}
+                                />
+
+                                <Route
+                                    path="admins"
+                                    element={<AdminManagement />}
+                                />
+                            </Route>
                         </Route>
-                    </Route>
 
-                    {/* Redirect Unknown Routes */}
-                    <Route
-                        path="*"
-                        element={<Navigate to="/" replace />}
-                    />
-                </Routes>
+                        {/* Redirect Unknown Routes */}
+                        <Route
+                            path="*"
+                            element={<Navigate to="/" replace />}
+                        />
+                    </Routes>
+                </Suspense>
             </BrowserRouter>
         </>
     );
