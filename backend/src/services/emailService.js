@@ -371,12 +371,41 @@ Care at Your Doorstep
         `,
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    // SMTP diagnostics for payment confirmation emails
+    const startedAt = Date.now();
 
-    return {
-        messageId: info.messageId,
-        accepted: info.accepted,
-    };
+    try {
+        const info = await transporter.sendMail(mailOptions);
+
+        console.log("[Email] Payment confirmation SMTP result:", {
+            durationMs: Date.now() - startedAt,
+            acceptedCount: info.accepted?.length || 0,
+            rejectedCount: info.rejected?.length || 0,
+            messageIdReceived: Boolean(info.messageId),
+        });
+
+        if (!info.accepted || info.accepted.length === 0) {
+            throw new Error(
+                "SMTP did not accept the payment confirmation recipient."
+            );
+        }
+
+        return {
+            messageId: info.messageId,
+            accepted: info.accepted,
+        };
+    } catch (error) {
+        console.error("[Email] Payment confirmation SMTP diagnostic:", {
+            code: error.code || null,
+            command: error.command || null,
+            responseCode: error.responseCode || null,
+            syscall: error.syscall || null,
+            durationMs: Date.now() - startedAt,
+            message: error.message,
+        });
+
+        throw error;
+    }
 };
 
 // Send general contact enquiry email
