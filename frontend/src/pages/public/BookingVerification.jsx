@@ -102,7 +102,7 @@ function BookingVerification() {
                     </h1>
 
                     <p className="text-teal-100 text-sm">
-                        Sandhya Health Care Private Limited
+                        Sandhya Health Care Services Private Limited
                     </p>
                 </div>
 
@@ -159,14 +159,14 @@ function BookingVerification() {
                     <div className="mt-8 bg-teal-50 rounded-xl p-4 text-center">
                         <p className="text-sm text-teal-800">
                             For assistance regarding your booking,
-                            please contact Sandhya Health Care.
+                            please contact Sandhya Health Care Services Private Limited.
                         </p>
                     </div>
                 </div>
 
                 <div className="border-t border-slate-100 px-6 py-5 text-center">
                     <p className="text-xs text-slate-400">
-                        © {new Date().getFullYear()} Sandhya Health Care Private Limited.
+                        © {new Date().getFullYear()} Sandhya Health Care Services Private Limited.
                         All rights reserved.
                     </p>
                 </div>

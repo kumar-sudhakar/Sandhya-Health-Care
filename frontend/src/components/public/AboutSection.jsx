@@ -8,7 +8,7 @@ function AboutSection() {
         <SectionHeading
           eyebrow="ABOUT US"
           title="Supporting Your Healthcare Needs at Home"
-          description="Sandhya Health Care Private Limited aims to make home healthcare services easier to access for families across India. We are committed to providing compassionate healthcare support and helping families find services suited to their requirements."
+          description="Sandhya Health Care Services Private Limited aims to make home healthcare services easier to access for families across India. We are committed to providing compassionate healthcare support and helping families find services suited to their requirements."
         />
       </div>
     </section>

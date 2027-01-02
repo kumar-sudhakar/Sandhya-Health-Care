@@ -1,3 +1,4 @@
+
 function Footer() {
   const currentYear = new Date().getFullYear();
 
@@ -9,9 +10,10 @@ function Footer() {
           {/* COMPANY INFORMATION */}
           <div>
             <a href="#home" className="inline-block mb-5">
-              <h2 className="text-xl font-bold text-white tracking-wide">
-                SANDHYA HEALTH CARE
+              <h2 className="text-lg sm:text-xl font-bold text-white tracking-wide">
+                SANDHYA HEALTH CARE SERVICES
               </h2>
+
               <p className="text-xs text-teal-400 tracking-[0.25em] mt-1">
                 PRIVATE LIMITED
               </p>
@@ -36,46 +38,31 @@ function Footer() {
 
             <ul className="space-y-3 text-sm">
               <li>
-                <a
-                  href="#home"
-                  className="hover:text-teal-400 transition"
-                >
+                <a href="#home" className="hover:text-teal-400 transition">
                   Home
                 </a>
               </li>
 
               <li>
-                <a
-                  href="#about"
-                  className="hover:text-teal-400 transition"
-                >
+                <a href="#about" className="hover:text-teal-400 transition">
                   About Us
                 </a>
               </li>
 
               <li>
-                <a
-                  href="#services"
-                  className="hover:text-teal-400 transition"
-                >
+                <a href="#services" className="hover:text-teal-400 transition">
                   Our Services
                 </a>
               </li>
 
               <li>
-                <a
-                  href="#booking"
-                  className="hover:text-teal-400 transition"
-                >
+                <a href="#booking" className="hover:text-teal-400 transition">
                   Book a Service
                 </a>
               </li>
 
               <li>
-                <a
-                  href="#contact"
-                  className="hover:text-teal-400 transition"
-                >
+                <a href="#contact" className="hover:text-teal-400 transition">
                   Contact Us
                 </a>
               </li>
@@ -90,37 +77,25 @@ function Footer() {
 
             <ul className="space-y-3 text-sm">
               <li>
-                <a
-                  href="#services"
-                  className="hover:text-teal-400 transition"
-                >
+                <a href="#services" className="hover:text-teal-400 transition">
                   Home Healthcare
                 </a>
               </li>
 
               <li>
-                <a
-                  href="#services"
-                  className="hover:text-teal-400 transition"
-                >
+                <a href="#services" className="hover:text-teal-400 transition">
                   Nursing Care
                 </a>
               </li>
 
               <li>
-                <a
-                  href="#services"
-                  className="hover:text-teal-400 transition"
-                >
+                <a href="#services" className="hover:text-teal-400 transition">
                   Patient Care Support
                 </a>
               </li>
 
               <li>
-                <a
-                  href="#services"
-                  className="hover:text-teal-400 transition"
-                >
+                <a href="#services" className="hover:text-teal-400 transition">
                   Explore All Services
                 </a>
               </li>
@@ -158,7 +133,7 @@ function Footer() {
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-center md:text-left">
 
             <p className="text-sm text-slate-400">
-              © {currentYear} Sandhya Health Care Private Limited.
+              © {currentYear} Sandhya Health Care Services Private Limited.
               All rights reserved.
             </p>
 

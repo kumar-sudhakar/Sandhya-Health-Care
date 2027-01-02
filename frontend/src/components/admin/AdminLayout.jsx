@@ -77,12 +77,23 @@ const AdminLayout = () => {
                     mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
                 }`}
             >
-                <div className="border-b border-slate-700 p-6">
-                    <div className="flex items-center gap-3">
-                        <HeartPulse size={30} className="text-blue-400" />
-                        <div>
-                            <h1 className="font-bold">Sandhya Health Care</h1>
-                            <p className="text-xs text-slate-400">
+                <div className="border-b border-slate-700 p-5">
+                    <div className="flex items-start gap-3">
+                        <HeartPulse
+                            size={30}
+                            className="mt-1 shrink-0 text-blue-400"
+                        />
+
+                        <div className="min-w-0">
+                            <h1 className="text-sm font-bold leading-relaxed">
+                                SANDHYA HEALTH CARE SERVICES
+                            </h1>
+
+                            <p className="text-xs font-semibold tracking-wider text-blue-400">
+                                PRIVATE LIMITED
+                            </p>
+
+                            <p className="mt-2 text-xs text-slate-400">
                                 Admin Panel
                             </p>
                         </div>
@@ -123,9 +134,11 @@ const AdminLayout = () => {
                         <p className="text-sm font-medium">
                             {admin.name || "Administrator"}
                         </p>
+
                         <p className="mt-1 truncate text-xs text-slate-400">
                             {admin.email || ""}
                         </p>
+
                         <p className="mt-1 text-xs capitalize text-blue-400">
                             {admin.role?.replace("_", " ") || "Admin"}
                         </p>
@@ -158,7 +171,7 @@ const AdminLayout = () => {
                     </h2>
 
                     <span className="text-sm text-slate-500">
-                        Sandhya Health Care Private Limited
+                        Sandhya Health Care Services Private Limited
                     </span>
                 </div>
 

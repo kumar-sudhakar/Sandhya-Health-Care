@@ -33,17 +33,16 @@ const AdminLogin = () => {
             const { token, admin } = response.data;
 
             const allowedRoles = [
-    "super_admin",
-    "admin",
-    "booking_manager",
-    "staff_manager",
-    "service_manager",
-    "accounts_manager",
-    "support_executive",
-];
+                "super_admin",
+                "admin",
+                "booking_manager",
+                "staff_manager",
+                "service_manager",
+                "accounts_manager",
+                "support_executive",
+            ];
 
-
-                        if (!token || !admin || !allowedRoles.includes(admin.role)) {
+            if (!token || !admin || !allowedRoles.includes(admin.role)) {
                 throw new Error("Invalid admin login response.");
             }
 
@@ -51,7 +50,7 @@ const AdminLogin = () => {
             sessionStorage.setItem("admin", JSON.stringify(admin));
 
             navigate("/admin/dashboard", { replace: true });
-            
+
         } catch (err) {
             setError(
                 err.response?.data?.message ||
@@ -75,8 +74,8 @@ const AdminLogin = () => {
                         Admin Login
                     </h1>
 
-                    <p className="mt-2 text-sm text-slate-500">
-                        Sandhya Health Care Private Limited
+                    <p className="mt-2 text-sm font-medium text-slate-600">
+                        Sandhya Health Care Services Private Limited
                     </p>
                 </div>
 

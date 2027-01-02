@@ -1,3 +1,4 @@
+
 const nodemailer = require("nodemailer");
 
 // Create Gmail transporter
@@ -65,7 +66,7 @@ const sendBookingApprovalEmail = async ({
 
     const mailOptions = {
         from: {
-            name: "Sandhya Health Care",
+            name: "Sandhya Health Care Services Private Limited",
             address: process.env.EMAIL_USER,
         },
 
@@ -84,7 +85,7 @@ const sendBookingApprovalEmail = async ({
                 border-radius: 10px;
             ">
                 <h2 style="color: #0f766e;">
-                    Sandhya Health Care Private Limited
+                    Sandhya Health Care Services Private Limited
                 </h2>
 
                 <h3>Booking Approved!</h3>
@@ -142,13 +143,13 @@ const sendBookingApprovalEmail = async ({
 
                 <p>
                     For assistance regarding your booking,
-                    please contact Sandhya Health Care.
+                    please contact Sandhya Health Care Services Private Limited.
                 </p>
 
                 <hr style="border: 0; border-top: 1px solid #e2e8f0;">
 
                 <p style="font-size: 12px; color: #64748b;">
-                    Sandhya Health Care Private Limited<br>
+                    Sandhya Health Care Services Private Limited<br>
                     Care at Your Doorstep
                 </p>
             </div>
@@ -192,7 +193,7 @@ const sendContactEmail = async ({
 
     const mailOptions = {
         from: {
-            name: "Sandhya Health Care Website",
+            name: "Sandhya Health Care Services Website",
             address: process.env.EMAIL_USER,
         },
 
@@ -228,7 +229,7 @@ ${message}
                 border-radius: 10px;
             ">
                 <h2 style="color: #0f766e;">
-                    Sandhya Health Care Private Limited
+                    Sandhya Health Care Services Private Limited
                 </h2>
 
                 <h3>New Website Contact Enquiry</h3>
@@ -259,7 +260,7 @@ ${message}
 
                 <p style="font-size: 12px; color: #64748b;">
                     This enquiry was submitted through the
-                    Sandhya Health Care website.
+                    Sandhya Health Care Services Private Limited website.
                 </p>
             </div>
         `,

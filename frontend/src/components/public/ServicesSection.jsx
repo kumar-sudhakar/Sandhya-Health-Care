@@ -16,7 +16,7 @@ function ServicesSection({
       <SectionHeading
         eyebrow="WHAT WE OFFER"
         title="Our Healthcare Services"
-        description="Explore the healthcare services available through Sandhya Health Care Private Limited, serving customers across India."
+        description="Explore the healthcare services available through Sandhya Health Care Services Private Limited, serving customers across India."
       />
 
       {loading && (
