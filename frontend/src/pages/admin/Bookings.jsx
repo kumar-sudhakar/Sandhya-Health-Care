@@ -19,6 +19,7 @@ import {
     ChevronLeft,
     ChevronRight,
     Filter,
+    CreditCard,
 } from "lucide-react";
 
 import API from "../../services/api";
@@ -35,12 +36,10 @@ function Bookings() {
     const [finalPrice, setFinalPrice] = useState("");
     const [qrDetails, setQrDetails] = useState(null);
 
-    // Search and filters
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [dateFilter, setDateFilter] = useState("");
 
-    // Pagination
     const [currentPage, setCurrentPage] = useState(1);
 
     // Fetch all bookings
@@ -50,7 +49,6 @@ function Bookings() {
             setError("");
 
             const response = await API.get("/api/bookings");
-
             setBookings(response.data.bookings || []);
         } catch (err) {
             setError(
@@ -66,7 +64,7 @@ function Bookings() {
         fetchBookings();
     }, []);
 
-    // Format date for display
+    // Format date
     const formatDate = (date) => {
         if (!date) return "Not available";
 
@@ -77,7 +75,37 @@ function Bookings() {
         });
     };
 
-    // Convert date to local YYYY-MM-DD for date filtering
+    // Format date and time
+    const formatDateTime = (date) => {
+        if (!date) return "Not available";
+
+        return new Date(date).toLocaleString("en-IN");
+    };
+
+    // Format INR currency
+    const formatCurrency = (amount) => {
+        if (amount === null || amount === undefined || amount === "") {
+            return "Not available";
+        }
+
+        return Number(amount).toLocaleString("en-IN", {
+            style: "currency",
+            currency: "INR",
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+    };
+
+    // Convert paise to rupees
+    const formatPaise = (paise) => {
+        if (paise === null || paise === undefined) {
+            return "Not available";
+        }
+
+        return formatCurrency(Number(paise) / 100);
+    };
+
+    // Local date for filtering
     const getLocalDateValue = (date) => {
         if (!date) return "";
 
@@ -107,7 +135,7 @@ function Bookings() {
         return styles[status] || "bg-slate-100 text-slate-700";
     };
 
-    // Email notification status styling
+    // Email status styling
     const getEmailStatusStyle = (status) => {
         const styles = {
             "Not Sent": "bg-slate-100 text-slate-600",
@@ -119,7 +147,20 @@ function Bookings() {
         return styles[status] || "bg-slate-100 text-slate-600";
     };
 
-    // Apply search and filters
+    // Payment status styling
+    const getPaymentStatusStyle = (status) => {
+        const styles = {
+            "Not Initiated": "bg-slate-100 text-slate-600",
+            Pending: "bg-amber-100 text-amber-700",
+            Paid: "bg-green-100 text-green-700",
+            Failed: "bg-red-100 text-red-700",
+            Refunded: "bg-purple-100 text-purple-700",
+        };
+
+        return styles[status] || "bg-slate-100 text-slate-600";
+    };
+
+    // Search and filters
     const filteredBookings = useMemo(() => {
         const search = searchTerm.trim().toLowerCase();
 
@@ -127,7 +168,8 @@ function Bookings() {
             const matchesSearch =
                 !search ||
                 booking.customerName?.toLowerCase().includes(search) ||
-                booking.phone?.toLowerCase().includes(search);
+                booking.phone?.toLowerCase().includes(search) ||
+                booking.email?.toLowerCase().includes(search);
 
             const matchesStatus =
                 statusFilter === "All" ||
@@ -141,19 +183,16 @@ function Bookings() {
         });
     }, [bookings, searchTerm, statusFilter, dateFilter]);
 
-    // Reset to page 1 when filters change
     useEffect(() => {
         setCurrentPage(1);
     }, [searchTerm, statusFilter, dateFilter]);
 
-    // Pagination calculations
     const totalPages = Math.max(
         1,
         Math.ceil(filteredBookings.length / PAGE_SIZE)
     );
 
     const safeCurrentPage = Math.min(currentPage, totalPages);
-
     const startIndex = (safeCurrentPage - 1) * PAGE_SIZE;
 
     const paginatedBookings = filteredBookings.slice(
@@ -161,7 +200,6 @@ function Bookings() {
         startIndex + PAGE_SIZE
     );
 
-    // Clear all filters
     const clearFilters = () => {
         setSearchTerm("");
         setStatusFilter("All");
@@ -192,15 +230,24 @@ function Bookings() {
             "Patient Requirements": booking.patientRequirements || "",
             "Booking Status": booking.status || "",
             "Final Price (INR)": booking.finalPrice ?? "",
-            "Email Notification Status":
+            "Payment Status": booking.paymentStatus || "Not Initiated",
+            "Payment Order ID": booking.paymentOrderId || "",
+            "Payment ID": booking.paymentId || "",
+            "Payment Amount (INR)": booking.paymentAmountPaise != null
+                ? Number(booking.paymentAmountPaise) / 100
+                : "",
+            "Payment Currency": booking.paymentCurrency || "INR",
+            "Payment Date": booking.paymentPaidAt
+                ? formatDateTime(booking.paymentPaidAt)
+                : "",
+            "Payment Email Status": booking.paymentEmailStatus || "Not Sent",
+            "Booking Email Status":
                 booking.emailNotificationStatus || "Not Sent",
-            "Email Sent At": booking.emailNotificationSentAt
-                ? new Date(
-                    booking.emailNotificationSentAt
-                ).toLocaleString("en-IN")
+            "Booking Email Sent At": booking.emailNotificationSentAt
+                ? formatDateTime(booking.emailNotificationSentAt)
                 : "",
             "Booking Created At": booking.createdAt
-                ? new Date(booking.createdAt).toLocaleString("en-IN")
+                ? formatDateTime(booking.createdAt)
                 : "",
         }));
 
@@ -221,7 +268,13 @@ function Bookings() {
             { wch: 40 },
             { wch: 16 },
             { wch: 18 },
-            { wch: 25 },
+            { wch: 18 },
+            { wch: 30 },
+            { wch: 30 },
+            { wch: 20 },
+            { wch: 18 },
+            { wch: 24 },
+            { wch: 24 },
             { wch: 24 },
             { wch: 24 },
         ];
@@ -242,16 +295,28 @@ function Bookings() {
         );
     };
 
-    // Approve booking and generate QR code
+    // Approve booking
     const handleApprove = async () => {
         if (!selectedBooking) return;
 
+        if (!selectedBooking.email?.trim()) {
+            alert(
+                "This customer has not provided an email address. Please obtain and update the customer's email before approving the booking."
+            );
+            return;
+        }
+
+        const price = Number(finalPrice);
+
         if (
             finalPrice.trim() === "" ||
-            !Number.isFinite(Number(finalPrice)) ||
-            Number(finalPrice) < 0
+            !Number.isFinite(price) ||
+            price <= 0 ||
+            !/^\d+(\.\d{1,2})?$/.test(finalPrice.trim())
         ) {
-            alert("Please enter a valid final price.");
+            alert(
+                "Please enter a valid price greater than ₹0, with no more than two decimal places."
+            );
             return;
         }
 
@@ -262,12 +327,11 @@ function Bookings() {
                 `/api/bookings/${selectedBooking._id}/status`,
                 {
                     status: "Approved",
-                    finalPrice: Number(finalPrice),
+                    finalPrice: price,
                 }
             );
 
             const verification = response.data.verification;
-
             const approvedBooking = selectedBooking;
 
             setSelectedBooking(null);
@@ -312,9 +376,7 @@ function Bookings() {
 
             await API.patch(
                 `/api/bookings/${bookingId}/status`,
-                {
-                    status: "Rejected",
-                }
+                { status: "Rejected" }
             );
 
             await fetchBookings();
@@ -385,12 +447,10 @@ function Bookings() {
                 </div>
             )}
 
-            {/* Booking Count */}
+            {/* Booking Counts */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <p className="text-sm text-slate-500">
-                        Total Bookings
-                    </p>
+                    <p className="text-sm text-slate-500">Total Bookings</p>
 
                     <h2 className="mt-2 text-3xl font-bold text-slate-800">
                         {bookings.length}
@@ -398,9 +458,7 @@ function Bookings() {
                 </div>
 
                 <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <p className="text-sm text-slate-500">
-                        Matching Bookings
-                    </p>
+                    <p className="text-sm text-slate-500">Matching Bookings</p>
 
                     <h2 className="mt-2 text-3xl font-bold text-blue-700">
                         {filteredBookings.length}
@@ -411,7 +469,6 @@ function Bookings() {
             {/* Bookings Table */}
             <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
-                {/* Table Heading */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
                     <div>
                         <h2 className="text-lg font-semibold text-slate-800">
@@ -436,7 +493,6 @@ function Bookings() {
                 {/* Search and Filters */}
                 <div className="grid grid-cols-1 gap-4 border-b border-slate-200 bg-slate-50 p-5 md:grid-cols-2 xl:grid-cols-4">
 
-                    {/* Search */}
                     <div>
                         <label className="mb-2 block text-xs font-semibold text-slate-600">
                             Search Customer
@@ -452,13 +508,12 @@ function Bookings() {
                                 type="text"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Name or phone number"
+                                placeholder="Name, phone or email"
                                 className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
                             />
                         </div>
                     </div>
 
-                    {/* Status Filter */}
                     <div>
                         <label className="mb-2 block text-xs font-semibold text-slate-600">
                             Booking Status
@@ -487,7 +542,6 @@ function Bookings() {
                         </div>
                     </div>
 
-                    {/* Date Filter */}
                     <div>
                         <label className="mb-2 block text-xs font-semibold text-slate-600">
                             Requested Date
@@ -501,7 +555,6 @@ function Bookings() {
                         />
                     </div>
 
-                    {/* Clear Filters */}
                     <div className="flex items-end">
                         <button
                             onClick={clearFilters}
@@ -558,37 +611,18 @@ function Bookings() {
                 ) : (
                     <>
                         <div className="overflow-x-auto">
-                            <table className="w-full min-w-[1200px] text-left text-sm">
-
+                            <table className="w-full min-w-[1500px] text-left text-sm">
                                 <thead className="bg-slate-50 text-slate-600">
                                     <tr>
-                                        <th className="px-5 py-4 font-semibold">
-                                            Customer
-                                        </th>
-
-                                        <th className="px-5 py-4 font-semibold">
-                                            Service
-                                        </th>
-
-                                        <th className="px-5 py-4 font-semibold">
-                                            Requested Date
-                                        </th>
-
-                                        <th className="px-5 py-4 font-semibold">
-                                            Booking Status
-                                        </th>
-
-                                        <th className="px-5 py-4 font-semibold">
-                                            Final Price
-                                        </th>
-
-                                        <th className="px-5 py-4 font-semibold">
-                                            Email Status
-                                        </th>
-
-                                        <th className="px-5 py-4 font-semibold">
-                                            Actions
-                                        </th>
+                                        <th className="px-5 py-4 font-semibold">Customer</th>
+                                        <th className="px-5 py-4 font-semibold">Service</th>
+                                        <th className="px-5 py-4 font-semibold">Requested Date</th>
+                                        <th className="px-5 py-4 font-semibold">Booking Status</th>
+                                        <th className="px-5 py-4 font-semibold">Final Price</th>
+                                        <th className="px-5 py-4 font-semibold">Payment Status</th>
+                                        <th className="px-5 py-4 font-semibold">Payment Email</th>
+                                        <th className="px-5 py-4 font-semibold">Approval Email</th>
+                                        <th className="px-5 py-4 font-semibold">Actions</th>
                                     </tr>
                                 </thead>
 
@@ -596,6 +630,12 @@ function Bookings() {
                                     {paginatedBookings.map((booking) => {
                                         const emailStatus =
                                             booking.emailNotificationStatus || "Not Sent";
+
+                                        const paymentStatus =
+                                            booking.paymentStatus || "Not Initiated";
+
+                                        const paymentEmailStatus =
+                                            booking.paymentEmailStatus || "Not Sent";
 
                                         return (
                                             <tr
@@ -610,6 +650,10 @@ function Bookings() {
                                                     <p className="mt-1 text-xs text-slate-500">
                                                         {booking.phone}
                                                     </p>
+
+                                                    <p className="mt-1 text-xs text-slate-500">
+                                                        {booking.email || "No email"}
+                                                    </p>
                                                 </td>
 
                                                 <td className="px-5 py-4 text-slate-600">
@@ -621,39 +665,46 @@ function Bookings() {
                                                 </td>
 
                                                 <td className="px-5 py-4">
-                                                    <span
-                                                        className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(booking.status)}`}
-                                                    >
+                                                    <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(booking.status)}`}>
                                                         {booking.status}
                                                     </span>
                                                 </td>
 
-                                                <td className="px-5 py-4 text-slate-600">
-                                                    {booking.finalPrice != null ? (
-                                                        <span className="flex items-center gap-1">
-                                                            <IndianRupee size={14} />
-                                                            {booking.finalPrice}
-                                                        </span>
-                                                    ) : (
-                                                        "—"
+                                                <td className="px-5 py-4 font-medium text-slate-700">
+                                                    {booking.finalPrice != null
+                                                        ? formatCurrency(booking.finalPrice)
+                                                        : "—"}
+                                                </td>
+
+                                                <td className="px-5 py-4">
+                                                    <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${getPaymentStatusStyle(paymentStatus)}`}>
+                                                        {paymentStatus}
+                                                    </span>
+
+                                                    {booking.paymentStatus === "Paid" && (
+                                                        <p className="mt-2 text-xs font-medium text-green-700">
+                                                            {formatPaise(booking.paymentAmountPaise)}
+                                                        </p>
                                                     )}
                                                 </td>
 
                                                 <td className="px-5 py-4">
-                                                    <span
-                                                        className={`rounded-full px-3 py-1 text-xs font-semibold ${getEmailStatusStyle(emailStatus)}`}
-                                                    >
+                                                    <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${getEmailStatusStyle(paymentEmailStatus)}`}>
+                                                        {paymentEmailStatus}
+                                                    </span>
+                                                </td>
+
+                                                <td className="px-5 py-4">
+                                                    <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${getEmailStatusStyle(emailStatus)}`}>
                                                         {emailStatus}
                                                     </span>
                                                 </td>
 
                                                 <td className="px-5 py-4">
                                                     <div className="flex items-center gap-2">
-
-                                                        {/* View Booking */}
                                                         <button
                                                             onClick={() => setSelectedBooking(booking)}
-                                                            title="View booking details"
+                                                            title="View booking and payment details"
                                                             className="rounded-lg bg-slate-100 p-2 text-slate-700 hover:bg-slate-200"
                                                         >
                                                             <Eye size={17} />
@@ -661,7 +712,6 @@ function Bookings() {
 
                                                         {booking.status === "Pending" && (
                                                             <>
-                                                                {/* Approve Booking */}
                                                                 <button
                                                                     onClick={() => {
                                                                         setSelectedBooking(booking);
@@ -674,7 +724,6 @@ function Bookings() {
                                                                     <CheckCircle size={17} />
                                                                 </button>
 
-                                                                {/* Reject Booking */}
                                                                 <button
                                                                     onClick={() => handleReject(booking._id)}
                                                                     disabled={updatingId === booking._id}
@@ -696,7 +745,6 @@ function Bookings() {
 
                         {/* Pagination */}
                         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 px-5 py-4">
-
                             <p className="text-sm text-slate-500">
                                 Showing{" "}
                                 <span className="font-semibold text-slate-700">
@@ -750,10 +798,9 @@ function Bookings() {
                 )}
             </section>
 
-            {/* Booking Details / Approval Modal */}
+            {/* Booking Details Modal */}
             {selectedBooking && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-
                     <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl">
 
                         <div className="flex items-center justify-between border-b border-slate-200 p-5">
@@ -763,7 +810,7 @@ function Bookings() {
                                 </h2>
 
                                 <p className="mt-1 text-sm text-slate-500">
-                                    Review the customer's booking information.
+                                    Review booking, notification and payment information.
                                 </p>
                             </div>
 
@@ -780,23 +827,17 @@ function Bookings() {
 
                         <div className="space-y-5 p-5">
 
+                            {/* Customer Details */}
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
                                 <div>
-                                    <p className="text-xs text-slate-500">
-                                        Customer Name
-                                    </p>
-
+                                    <p className="text-xs text-slate-500">Customer Name</p>
                                     <p className="mt-1 font-semibold text-slate-800">
                                         {selectedBooking.customerName}
                                     </p>
                                 </div>
 
                                 <div>
-                                    <p className="text-xs text-slate-500">
-                                        Phone Number
-                                    </p>
-
+                                    <p className="text-xs text-slate-500">Phone Number</p>
                                     <p className="mt-1 flex items-center gap-2 font-semibold text-slate-800">
                                         <Phone size={15} />
                                         {selectedBooking.phone}
@@ -804,30 +845,21 @@ function Bookings() {
                                 </div>
 
                                 <div>
-                                    <p className="text-xs text-slate-500">
-                                        Email Address
-                                    </p>
-
-                                    <p className="mt-1 font-medium text-slate-800">
+                                    <p className="text-xs text-slate-500">Email Address</p>
+                                    <p className="mt-1 break-all font-medium text-slate-800">
                                         {selectedBooking.email || "Not provided"}
                                     </p>
                                 </div>
 
                                 <div>
-                                    <p className="text-xs text-slate-500">
-                                        Service
-                                    </p>
-
+                                    <p className="text-xs text-slate-500">Service</p>
                                     <p className="mt-1 font-semibold text-slate-800">
                                         {selectedBooking.service?.name || "Service unavailable"}
                                     </p>
                                 </div>
 
                                 <div>
-                                    <p className="text-xs text-slate-500">
-                                        Requested Date
-                                    </p>
-
+                                    <p className="text-xs text-slate-500">Requested Date</p>
                                     <p className="mt-1 flex items-center gap-2 font-medium text-slate-800">
                                         <CalendarDays size={15} />
                                         {formatDate(selectedBooking.requestedDate)}
@@ -835,10 +867,7 @@ function Bookings() {
                                 </div>
 
                                 <div>
-                                    <p className="text-xs text-slate-500">
-                                        Duration
-                                    </p>
-
+                                    <p className="text-xs text-slate-500">Duration</p>
                                     <p className="mt-1 flex items-center gap-2 font-medium text-slate-800">
                                         <Clock size={15} />
                                         {selectedBooking.duration}
@@ -846,20 +875,14 @@ function Bookings() {
                                 </div>
 
                                 <div>
-                                    <p className="text-xs text-slate-500">
-                                        Preferred Staff Gender
-                                    </p>
-
+                                    <p className="text-xs text-slate-500">Preferred Staff Gender</p>
                                     <p className="mt-1 font-medium text-slate-800">
                                         {selectedBooking.preferredStaffGender || "No preference"}
                                     </p>
                                 </div>
 
                                 <div>
-                                    <p className="text-xs text-slate-500">
-                                        City / PIN Code
-                                    </p>
-
+                                    <p className="text-xs text-slate-500">City / PIN Code</p>
                                     <p className="mt-1 font-medium text-slate-800">
                                         {selectedBooking.city}, {selectedBooking.pincode}
                                     </p>
@@ -889,42 +912,161 @@ function Bookings() {
                                 </div>
                             )}
 
-                            <div>
-                                <p className="text-xs text-slate-500">
-                                    Current Status
-                                </p>
+                            {/* Booking Status */}
+                            <div className="border-t border-slate-200 pt-4">
+                                <p className="text-xs text-slate-500">Booking Status</p>
 
-                                <span
-                                    className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(selectedBooking.status)}`}
-                                >
+                                <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(selectedBooking.status)}`}>
                                     {selectedBooking.status}
                                 </span>
+
+                                {selectedBooking.finalPrice != null && (
+                                    <p className="mt-3 text-sm font-semibold text-slate-800">
+                                        Approved Price: {formatCurrency(selectedBooking.finalPrice)}
+                                    </p>
+                                )}
                             </div>
 
-                            <div>
-                                <p className="text-xs text-slate-500">
-                                    Email Notification Status
+                            {/* Approval Email */}
+                            <div className="rounded-xl border border-slate-200 p-4">
+                                <p className="text-sm font-semibold text-slate-800">
+                                    Approval Email Notification
                                 </p>
 
-                                <span
-                                    className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${getEmailStatusStyle(selectedBooking.emailNotificationStatus || "Not Sent")}`}
-                                >
+                                <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${getEmailStatusStyle(selectedBooking.emailNotificationStatus || "Not Sent")}`}>
                                     {selectedBooking.emailNotificationStatus || "Not Sent"}
                                 </span>
 
                                 {selectedBooking.emailNotificationSentAt && (
                                     <p className="mt-2 text-xs text-slate-500">
-                                        Sent on:{" "}
-                                        {new Date(
-                                            selectedBooking.emailNotificationSentAt
-                                        ).toLocaleString("en-IN")}
+                                        Sent on: {formatDateTime(selectedBooking.emailNotificationSentAt)}
                                     </p>
+                                )}
+                            </div>
+
+                            {/* Payment Information */}
+                            <div className="rounded-xl border border-slate-200 p-4">
+                                <div className="mb-4 flex items-center gap-2">
+                                    <CreditCard size={19} className="text-blue-700" />
+                                    <h3 className="text-sm font-semibold text-slate-800">
+                                        Payment Information
+                                    </h3>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <p className="text-xs text-slate-500">
+                                            Payment Status
+                                        </p>
+
+                                        <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${getPaymentStatusStyle(selectedBooking.paymentStatus || "Not Initiated")}`}>
+                                            {selectedBooking.paymentStatus || "Not Initiated"}
+                                        </span>
+                                    </div>
+
+                                    <div>
+                                        <p className="text-xs text-slate-500">
+                                            Payment Amount
+                                        </p>
+
+                                        <p className="mt-1 font-semibold text-slate-800">
+                                            {selectedBooking.paymentAmountPaise != null
+                                                ? formatPaise(selectedBooking.paymentAmountPaise)
+                                                : "Not paid"}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p className="text-xs text-slate-500">
+                                            Payment Currency
+                                        </p>
+
+                                        <p className="mt-1 font-medium text-slate-800">
+                                            {selectedBooking.paymentCurrency || "INR"}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p className="text-xs text-slate-500">
+                                            Payment Email Status
+                                        </p>
+
+                                        <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${getEmailStatusStyle(selectedBooking.paymentEmailStatus || "Not Sent")}`}>
+                                            {selectedBooking.paymentEmailStatus || "Not Sent"}
+                                        </span>
+                                    </div>
+
+                                    <div className="sm:col-span-2">
+                                        <p className="text-xs text-slate-500">
+                                            Razorpay Payment ID
+                                        </p>
+
+                                        <p className="mt-1 break-all font-mono text-sm text-slate-800">
+                                            {selectedBooking.paymentId || "Not available"}
+                                        </p>
+                                    </div>
+
+                                    <div className="sm:col-span-2">
+                                        <p className="text-xs text-slate-500">
+                                            Razorpay Order ID
+                                        </p>
+
+                                        <p className="mt-1 break-all font-mono text-sm text-slate-800">
+                                            {selectedBooking.paymentOrderId || "Not available"}
+                                        </p>
+                                    </div>
+
+                                    <div className="sm:col-span-2">
+                                        <p className="text-xs text-slate-500">
+                                            Payment Date
+                                        </p>
+
+                                        <p className="mt-1 text-sm font-medium text-slate-800">
+                                            {selectedBooking.paymentPaidAt
+                                                ? formatDateTime(selectedBooking.paymentPaidAt)
+                                                : "Not available"}
+                                        </p>
+                                    </div>
+
+                                    {selectedBooking.paymentEmailSentAt && (
+                                        <div className="sm:col-span-2">
+                                            <p className="text-xs text-slate-500">
+                                                Payment Confirmation Email Sent
+                                            </p>
+
+                                            <p className="mt-1 text-sm font-medium text-slate-800">
+                                                {formatDateTime(selectedBooking.paymentEmailSentAt)}
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {selectedBooking.paymentStatus === "Paid" && (
+                                    <div className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">
+                                        <div className="flex items-center gap-2 font-semibold">
+                                            <CheckCircle size={17} />
+                                            Full payment recorded
+                                        </div>
+
+                                        <p className="mt-1 text-xs">
+                                            The backend has verified this payment with Razorpay.
+                                        </p>
+                                    </div>
                                 )}
                             </div>
 
                             {/* Approval Section */}
                             {selectedBooking.status === "Pending" && (
                                 <div className="border-t border-slate-200 pt-5">
+                                    <h3 className="mb-3 text-sm font-semibold text-slate-800">
+                                        Approve Booking
+                                    </h3>
+
+                                    {!selectedBooking.email?.trim() && (
+                                        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                                            Customer email is missing. Obtain the customer's email address before approving this booking. The approval email contains the secure payment link.
+                                        </div>
+                                    )}
 
                                     <label className="mb-2 block text-sm font-semibold text-slate-700">
                                         Final Price (₹)
@@ -932,7 +1074,7 @@ function Bookings() {
 
                                     <input
                                         type="number"
-                                        min="0"
+                                        min="0.01"
                                         step="0.01"
                                         value={finalPrice}
                                         onChange={(e) => setFinalPrice(e.target.value)}
@@ -941,11 +1083,10 @@ function Bookings() {
                                     />
 
                                     <p className="mt-2 text-xs text-slate-500">
-                                        Enter the agreed price before approving this booking.
+                                        Enter the full agreed service price. The customer will be asked to pay this amount online.
                                     </p>
 
                                     <div className="mt-5 flex flex-wrap justify-end gap-3">
-
                                         <button
                                             onClick={() => {
                                                 setSelectedBooking(null);
@@ -976,7 +1117,6 @@ function Bookings() {
             {/* Booking QR Code Modal */}
             {qrDetails && (
                 <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
-
                     <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-xl">
 
                         <div className="mb-4 flex justify-center">
@@ -1005,7 +1145,6 @@ function Bookings() {
                             Scan this QR code to open the booking verification page.
                         </p>
 
-                        {/* Copy Verification Link */}
                         <button
                             onClick={async () => {
                                 try {
@@ -1013,9 +1152,7 @@ function Bookings() {
                                         qrDetails.verificationURL
                                     );
 
-                                    alert(
-                                        "Verification link copied successfully!"
-                                    );
+                                    alert("Verification link copied successfully!");
                                 } catch {
                                     alert(
                                         "Unable to copy the link. Please copy it manually."
@@ -1028,7 +1165,6 @@ function Bookings() {
                             Copy Verification Link
                         </button>
 
-                        {/* Close QR Modal */}
                         <button
                             onClick={() => setQrDetails(null)}
                             className="mt-3 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"

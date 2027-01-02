@@ -1,5 +1,6 @@
 
 const mongoose = require("mongoose");
+
 const Booking = require("../models/bookingModel");
 const Service = require("../models/serviceModel");
 
@@ -8,6 +9,11 @@ const {
     hashVerificationToken,
     generateBookingQRCode,
 } = require("../services/bookingVerificationService");
+
+const {
+    generatePaymentToken,
+    hashPaymentToken,
+} = require("../services/razorpayService");
 
 const {
     sendBookingApprovalEmail,
@@ -30,7 +36,6 @@ const createBooking = async (req, res, next) => {
             patientRequirements,
         } = req.body || {};
 
-        // Validate required fields and their data types
         const requiredFields = {
             service,
             customerName,
@@ -315,7 +320,7 @@ const getBookingById = async (req, res, next) => {
 const updateBookingStatus = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { status, finalPrice } = req.body;
+        const { status, finalPrice } = req.body || {};
 
         // Validate booking ID
         if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -333,7 +338,7 @@ const updateBookingStatus = async (req, res, next) => {
             });
         }
 
-        // Validate final price
+        // Validate supplied final price
         if (finalPrice !== undefined) {
             if (
                 typeof finalPrice !== "number" ||
@@ -365,38 +370,129 @@ const updateBookingStatus = async (req, res, next) => {
         }
 
         let verification = null;
+        let approvalPaymentURL = null;
 
-        // Generate QR verification for approved bookings only
+        // Generate QR verification and payment access for approved bookings
         if (status === "Approved") {
-            const token = generateVerificationToken();
-            const tokenHash = hashVerificationToken(token);
+            // Require customer email before approval
+            if (
+                typeof booking.email !== "string" ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.email.trim())
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "A valid customer email is required before approving this booking. Please obtain the customer's email address first.",
+                });
+            }
 
+            // Full payment requires a positive approved amount
+            if (
+                typeof finalPrice !== "number" ||
+                !Number.isFinite(finalPrice) ||
+                finalPrice <= 0
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please enter a final booking price greater than ₹0 before approving.",
+                });
+            }
+
+            // Validate amount in paise
+            const amountPaise = Math.round(finalPrice * 100);
+
+            if (
+                !Number.isSafeInteger(amountPaise) ||
+                amountPaise <= 0 ||
+                Math.abs(finalPrice * 100 - amountPaise) > 0.000001
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please enter a valid booking price with no more than two decimal places.",
+                });
+            }
+
+            // Validate frontend URL
+            const frontendURL = process.env.FRONTEND_URL;
+
+            if (
+                typeof frontendURL !== "string" ||
+                !/^https?:\/\/[^/]+/i.test(frontendURL.trim())
+            ) {
+                return res.status(500).json({
+                    success: false,
+                    message: "Frontend URL is not configured correctly on the backend.",
+                });
+            }
+
+            const cleanFrontendURL = frontendURL
+                .trim()
+                .replace(/\/+$/, "");
+
+            // Generate independent security tokens
+            const verificationToken = generateVerificationToken();
+            const paymentToken = generatePaymentToken();
+
+            const verificationTokenHash =
+                hashVerificationToken(verificationToken);
+
+            const paymentTokenHash =
+                hashPaymentToken(paymentToken);
+
+            // Generate QR verification
             const {
                 verificationURL,
                 qrCodeDataURL,
-            } = await generateBookingQRCode(token);
+            } = await generateBookingQRCode(verificationToken);
 
             const createdAt = new Date();
 
-            // Token expires after one year
-            const expiresAt = new Date(
+            // QR verification expires after one year
+            const verificationExpiresAt = new Date(
                 createdAt.getTime() +
                 365 * 24 * 60 * 60 * 1000
             );
 
-            booking.verificationTokenHash = tokenHash;
-            booking.verificationTokenCreatedAt = createdAt;
-            booking.verificationTokenExpiresAt = expiresAt;
+            // Payment link expires after seven days
+            const paymentExpiresAt = new Date(
+                createdAt.getTime() +
+                7 * 24 * 60 * 60 * 1000
+            );
 
-            if (finalPrice !== undefined) {
-                booking.finalPrice = finalPrice;
-            }
+            // Generate payment URL using the raw token
+            const paymentURL =
+                `${cleanFrontendURL}/booking/payment/${paymentToken}`;
+
+            approvalPaymentURL = paymentURL;
+
+            // Save only token hashes in MongoDB
+            booking.verificationTokenHash = verificationTokenHash;
+            booking.verificationTokenCreatedAt = createdAt;
+            booking.verificationTokenExpiresAt = verificationExpiresAt;
+
+            booking.paymentTokenHash = paymentTokenHash;
+            booking.paymentTokenCreatedAt = createdAt;
+            booking.paymentTokenExpiresAt = paymentExpiresAt;
+
+            // Initialize payment information
+            booking.paymentStatus = "Not Initiated";
+            booking.paymentOrderId = null;
+            booking.paymentOrderAmountPaise = null;
+            booking.paymentId = null;
+            booking.paymentAmountPaise = null;
+            booking.paymentCurrency = "INR";
+            booking.paymentPaidAt = null;
+            booking.paymentEmailStatus = "Not Sent";
+            booking.paymentEmailSentAt = null;
+
+            booking.finalPrice = finalPrice;
 
             verification = {
                 verificationURL,
                 qrCodeDataURL,
-                expiresAt,
+                expiresAt: verificationExpiresAt,
             };
+
+            booking.emailNotificationStatus = "Pending";
         }
 
         // Update booking status
@@ -404,21 +500,20 @@ const updateBookingStatus = async (req, res, next) => {
 
         await booking.save();
 
-        // Send email only after an approval has been saved successfully
-        if (status === "Approved" && booking.email) {
+        // Send approval email after successful database save
+        if (status === "Approved") {
             try {
-                booking.emailNotificationStatus = "Pending";
-                await booking.save();
-
                 const serviceDetails = await Service.findById(
                     booking.service
                 ).select("name");
 
                 const emailResult = await sendBookingApprovalEmail({
                     booking,
-                    serviceName: serviceDetails?.name || "Healthcare Service",
+                    serviceName:
+                        serviceDetails?.name || "Healthcare Service",
                     verificationURL: verification.verificationURL,
                     qrCodeDataURL: verification.qrCodeDataURL,
+                    paymentURL: approvalPaymentURL,
                 });
 
                 booking.emailNotificationStatus = "Sent";
@@ -432,7 +527,7 @@ const updateBookingStatus = async (req, res, next) => {
                 );
             } catch (emailError) {
                 console.error(
-                    "Booking email notification failed:",
+                    "Booking approval email failed:",
                     emailError.message
                 );
 
@@ -441,14 +536,18 @@ const updateBookingStatus = async (req, res, next) => {
             }
         }
 
-        // Create a safe booking response without the verification token hash
+        // Remove sensitive token hashes from response
         const bookingResponse = booking.toObject();
 
         delete bookingResponse.verificationTokenHash;
+        delete bookingResponse.paymentTokenHash;
 
         return res.status(200).json({
             success: true,
-            message: `Booking ${status.toLowerCase()} successfully.`,
+            message:
+                status === "Approved"
+                    ? "Booking approved. Payment instructions have been sent to the customer by email."
+                    : "Booking rejected successfully.",
             booking: bookingResponse,
             verification,
         });

@@ -37,7 +37,7 @@ const contactLimiter = rateLimit({
     },
 });
 
-// Public employee QR verification: maximum 30 requests per 15 minutes per IP.
+// Public booking QR verification: maximum 30 requests per 15 minutes per IP.
 const verificationLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 30,
@@ -49,9 +49,35 @@ const verificationLimiter = rateLimit({
     },
 });
 
+// Payment order creation: maximum 5 attempts per 15 minutes per IP.
+const paymentOrderLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: "Too many payment attempts. Please try again after 15 minutes.",
+    },
+});
+
+// Payment verification: maximum 10 attempts per 15 minutes per IP.
+const paymentVerificationLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: "Too many payment verification attempts. Please try again later.",
+    },
+});
+
 module.exports = {
     adminLoginLimiter,
     bookingLimiter,
     contactLimiter,
     verificationLimiter,
+    paymentOrderLimiter,
+    paymentVerificationLimiter,
 };

@@ -7,14 +7,20 @@ const bookingRoute = require("./routes/bookingRoute");
 const adminRoute = require("./routes/adminRoute");
 const bookingVerificationRoute = require("./routes/bookingVerificationRoute");
 const contactRoute = require("./routes/contactRoute");
+const paymentRoute = require("./routes/paymentRoute");
+
+const {
+    handlePaymentWebhook,
+} = require("./controllers/paymentController");
 
 const app = express();
 
-// Allow requests from the local frontend
+// Allowed frontend origins
 const allowedOrigins = [
+    process.env.FRONTEND_URL,
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-];
+].filter(Boolean);
 
 // CORS configuration
 app.use(
@@ -35,7 +41,18 @@ app.use(
     })
 );
 
-// Limit incoming JSON request bodies
+// Razorpay webhook must receive the original raw request body.
+// IMPORTANT: This route must remain before express.json().
+app.post(
+    "/api/payments/webhook",
+    express.raw({
+        type: "application/json",
+        limit: "100kb",
+    }),
+    handlePaymentWebhook
+);
+
+// Parse JSON for all other API requests.
 app.use(express.json({ limit: "20kb" }));
 
 // API routes
@@ -44,6 +61,7 @@ app.use("/api/bookings", bookingRoute);
 app.use("/api/admin", adminRoute);
 app.use("/api/booking-verification", bookingVerificationRoute);
 app.use("/api/contact", contactRoute);
+app.use("/api/payments", paymentRoute);
 
 // Root health check
 app.get("/", (req, res) => {
@@ -74,7 +92,6 @@ app.use((err, req, res, next) => {
         return next(err);
     }
 
-    // Get and validate HTTP status code
     let statusCode = err.statusCode || err.status || 500;
 
     if (

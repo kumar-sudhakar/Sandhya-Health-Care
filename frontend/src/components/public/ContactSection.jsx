@@ -1,4 +1,3 @@
-
 import Button from "../common/Button";
 import SectionHeading from "../common/SectionHeading";
 
@@ -15,8 +14,8 @@ function ContactSection({
       <div className="max-w-5xl mx-auto px-6">
         <SectionHeading
           eyebrow="CONTACT OUR TEAM"
-          title="Need Healthcare Support at Home?"
-          description="Have a question or need assistance? Send us your enquiry. Our team will get back to you as soon as possible."
+          title="How Can We Help You?"
+          description="Have questions about our healthcare services, need more information, or require assistance? Send us your enquiry, and our team will be happy to help you."
         />
 
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-10">

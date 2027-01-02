@@ -25,12 +25,22 @@ const escapeHTML = (value = "") => {
     });
 };
 
-// Send booking approval email
+// Format Indian currency
+const formatCurrency = (amount) => {
+    return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        minimumFractionDigits: 2,
+    }).format(amount);
+};
+
+// Send booking approval email with payment link and QR verification
 const sendBookingApprovalEmail = async ({
     booking,
     serviceName,
     verificationURL,
     qrCodeDataURL,
+    paymentURL,
 }) => {
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
         throw new Error("Email credentials are not configured.");
@@ -44,9 +54,26 @@ const sendBookingApprovalEmail = async ({
         throw new Error("Booking verification details are missing.");
     }
 
+    if (!paymentURL) {
+        throw new Error("Secure payment link is missing.");
+    }
+
+    if (
+        typeof booking.finalPrice !== "number" ||
+        !Number.isFinite(booking.finalPrice) ||
+        booking.finalPrice <= 0
+    ) {
+        throw new Error("A valid approved payment amount is required.");
+    }
+
     const customerName = escapeHTML(booking.customerName);
     const safeServiceName = escapeHTML(serviceName);
     const safeDuration = escapeHTML(booking.duration);
+    const safeVerificationURL = escapeHTML(verificationURL);
+    const safePaymentURL = escapeHTML(paymentURL);
+
+    const formattedAmount = formatCurrency(booking.finalPrice);
+    const safeAmount = escapeHTML(formattedAmount);
 
     const requestedDate = new Date(
         booking.requestedDate
@@ -72,7 +99,7 @@ const sendBookingApprovalEmail = async ({
 
         to: booking.email,
 
-        subject: "Your Healthcare Booking Has Been Approved",
+        subject: "Your Healthcare Booking Has Been Approved - Payment Required",
 
         html: `
             <div style="
@@ -106,8 +133,42 @@ const sendBookingApprovalEmail = async ({
                     <p><strong>Service:</strong> ${safeServiceName}</p>
                     <p><strong>Requested Date:</strong> ${safeRequestedDate}</p>
                     <p><strong>Duration:</strong> ${safeDuration}</p>
-                    <p><strong>Status:</strong> Approved</p>
+                    <p><strong>Booking Status:</strong> Approved</p>
+                    <p><strong>Approved Amount:</strong> ${safeAmount}</p>
+                    <p><strong>Payment Status:</strong> Pending</p>
                 </div>
+
+                <h3>Complete Your Payment</h3>
+
+                <p>
+                    To confirm your booking, please complete
+                    the full payment of ${safeAmount}.
+                </p>
+
+                <p style="text-align: center; margin: 25px 0;">
+                    <a
+                        href="${safePaymentURL}"
+                        style="
+                            display: inline-block;
+                            background: #0f766e;
+                            color: #ffffff;
+                            padding: 14px 24px;
+                            text-decoration: none;
+                            border-radius: 6px;
+                            font-weight: bold;
+                        "
+                    >
+                        Pay Now
+                    </a>
+                </p>
+
+                <p style="font-size: 13px; color: #64748b;">
+                    Please use the secure payment link above.
+                    Your payment will be confirmed after
+                    verification by our server.
+                </p>
+
+                <hr style="border: 0; border-top: 1px solid #e2e8f0;">
 
                 <h3>Booking Verification QR Code</h3>
 
@@ -127,10 +188,10 @@ const sendBookingApprovalEmail = async ({
 
                 <p style="text-align: center;">
                     <a
-                        href="${verificationURL}"
+                        href="${safeVerificationURL}"
                         style="
                             display: inline-block;
-                            background: #0f766e;
+                            background: #475569;
                             color: white;
                             padding: 12px 20px;
                             text-decoration: none;
@@ -163,6 +224,151 @@ const sendBookingApprovalEmail = async ({
                 cid: "bookingqr",
             },
         ],
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+
+    return {
+        messageId: info.messageId,
+        accepted: info.accepted,
+    };
+};
+
+// Send payment confirmation email after verified payment
+const sendPaymentConfirmationEmail = async ({
+    booking,
+    serviceName,
+}) => {
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+        throw new Error("Email credentials are not configured.");
+    }
+
+    if (!booking.email) {
+        throw new Error("Customer email address is missing.");
+    }
+
+    if (
+        booking.paymentStatus !== "Paid" ||
+        !booking.paymentId ||
+        !Number.isSafeInteger(booking.paymentAmountPaise) ||
+        booking.paymentAmountPaise <= 0
+    ) {
+        throw new Error(
+            "Verified payment details are required for confirmation."
+        );
+    }
+
+    const customerName = escapeHTML(booking.customerName);
+    const safeServiceName = escapeHTML(serviceName);
+    const safePaymentId = escapeHTML(booking.paymentId);
+
+    const amountInRupees = booking.paymentAmountPaise / 100;
+    const formattedAmount = formatCurrency(amountInRupees);
+    const safeAmount = escapeHTML(formattedAmount);
+
+    const paymentDate = booking.paymentPaidAt
+        ? new Date(booking.paymentPaidAt)
+        : new Date();
+
+    const formattedPaymentDate = paymentDate.toLocaleString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: "Asia/Kolkata",
+    });
+
+    const safePaymentDate = escapeHTML(formattedPaymentDate);
+
+    const mailOptions = {
+        from: {
+            name: "Sandhya Health Care Services Private Limited",
+            address: process.env.EMAIL_USER,
+        },
+
+        to: booking.email,
+
+        subject: "Payment Successful - Sandhya Health Care Services",
+
+        text: `
+Hello ${booking.customerName},
+
+Your payment has been successfully verified.
+
+Service: ${serviceName}
+Amount Paid: ${formattedAmount}
+Payment ID: ${booking.paymentId}
+Payment Date: ${formattedPaymentDate}
+Payment Status: Successful
+
+Thank you for choosing Sandhya Health Care Services Private Limited.
+
+Care at Your Doorstep
+        `,
+
+        html: `
+            <div style="
+                font-family: Arial, sans-serif;
+                max-width: 600px;
+                margin: auto;
+                padding: 25px;
+                color: #334155;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+            ">
+                <h2 style="color: #0f766e;">
+                    Sandhya Health Care Services Private Limited
+                </h2>
+
+                <h3 style="color: #15803d;">
+                    Payment Successful!
+                </h3>
+
+                <p>Hello ${customerName},</p>
+
+                <p>
+                    We have successfully verified your payment.
+                    Your payment confirmation details are below.
+                </p>
+
+                <div style="
+                    background: #f0fdf4;
+                    padding: 18px;
+                    border-radius: 8px;
+                    margin: 20px 0;
+                    border: 1px solid #bbf7d0;
+                ">
+                    <p>
+                        <strong>Payment Status:</strong>
+                        <span style="color: #15803d;">
+                            Successful
+                        </span>
+                    </p>
+
+                    <p><strong>Service:</strong> ${safeServiceName}</p>
+                    <p><strong>Amount Paid:</strong> ${safeAmount}</p>
+                    <p><strong>Payment ID:</strong> ${safePaymentId}</p>
+                    <p><strong>Payment Date:</strong> ${safePaymentDate}</p>
+                </div>
+
+                <p>
+                    Thank you for choosing Sandhya Health Care
+                    Services Private Limited. We appreciate your trust.
+                </p>
+
+                <p>
+                    For assistance, please contact our team.
+                </p>
+
+                <hr style="border: 0; border-top: 1px solid #e2e8f0;">
+
+                <p style="font-size: 12px; color: #64748b;">
+                    Sandhya Health Care Services Private Limited<br>
+                    Care at Your Doorstep
+                </p>
+            </div>
+        `,
     };
 
     const info = await transporter.sendMail(mailOptions);
@@ -276,5 +482,6 @@ ${message}
 
 module.exports = {
     sendBookingApprovalEmail,
+    sendPaymentConfirmationEmail,
     sendContactEmail,
 };

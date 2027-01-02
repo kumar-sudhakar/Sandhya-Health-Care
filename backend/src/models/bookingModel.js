@@ -89,6 +89,7 @@ const bookingSchema = new mongoose.Schema(
             default: "Pending",
         },
 
+        // Final approved service price (Indian rupees)
         finalPrice: {
             type: Number,
             min: 0,
@@ -112,7 +113,86 @@ const bookingSchema = new mongoose.Schema(
             default: null,
         },
 
-        // Email notification tracking
+        // Razorpay payment management
+        paymentStatus: {
+            type: String,
+            enum: [
+                "Not Initiated",
+                "Pending",
+                "Paid",
+                "Failed",
+                "Refunded",
+            ],
+            default: "Not Initiated",
+        },
+
+        // Razorpay order ID
+        paymentOrderId: {
+            type: String,
+            default: null,
+        },
+
+        // Expected order amount in paise
+        paymentOrderAmountPaise: {
+            type: Number,
+            min: 0,
+            default: null,
+        },
+
+        // Verified Razorpay payment ID
+        paymentId: {
+            type: String,
+            default: null,
+        },
+
+        // Actual verified payment amount in paise
+        paymentAmountPaise: {
+            type: Number,
+            min: 0,
+            default: null,
+        },
+
+        paymentCurrency: {
+            type: String,
+            enum: ["INR"],
+            default: "INR",
+        },
+
+        paymentPaidAt: {
+            type: Date,
+            default: null,
+        },
+
+        // Separate secure payment-link access token
+        paymentTokenHash: {
+            type: String,
+            default: null,
+            select: false,
+        },
+
+        paymentTokenCreatedAt: {
+            type: Date,
+            default: null,
+        },
+
+        paymentTokenExpiresAt: {
+            type: Date,
+            default: null,
+        },
+
+        // Payment confirmation email tracking
+        paymentEmailStatus: {
+            type: String,
+            enum: ["Not Sent", "Pending", "Sent", "Failed"],
+            default: "Not Sent",
+        },
+
+        paymentEmailSentAt: {
+            type: Date,
+            default: null,
+        },
+
+        // Booking approval email tracking
         emailNotificationStatus: {
             type: String,
             enum: ["Not Sent", "Pending", "Sent", "Failed"],
@@ -129,13 +209,35 @@ const bookingSchema = new mongoose.Schema(
     }
 );
 
-// Unique index for secure verification token hashes
+// Unique index for secure QR verification token hashes
 bookingSchema.index(
     { verificationTokenHash: 1 },
     {
         unique: true,
         partialFilterExpression: {
             verificationTokenHash: { $type: "string" },
+        },
+    }
+);
+
+// Unique index for secure payment access token hashes
+bookingSchema.index(
+    { paymentTokenHash: 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            paymentTokenHash: { $type: "string" },
+        },
+    }
+);
+
+// Prevent duplicate Razorpay order IDs
+bookingSchema.index(
+    { paymentOrderId: 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            paymentOrderId: { $type: "string" },
         },
     }
 );

@@ -21,6 +21,10 @@ const BookingVerification = lazy(
     () => import("./pages/public/BookingVerification")
 );
 
+const PaymentPage = lazy(
+    () => import("./pages/public/PaymentPage")
+);
+
 const HomePage = lazy(
     () => import("./pages/public/HomePage")
 );
@@ -107,6 +111,12 @@ function App() {
                         <Route
                             path="/booking/verify/:token"
                             element={<BookingVerification />}
+                        />
+
+                        {/* Public Booking Payment */}
+                        <Route
+                            path="/booking/payment/:token"
+                            element={<PaymentPage />}
                         />
 
                         {/* Admin Login */}
