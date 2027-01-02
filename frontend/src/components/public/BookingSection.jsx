@@ -1,4 +1,7 @@
 
+import Button from "../common/Button";
+import SectionHeading from "../common/SectionHeading";
+
 function BookingSection({
   services,
   loading,
@@ -13,20 +16,11 @@ function BookingSection({
   return (
     <section id="booking" className="bg-teal-50 py-20">
       <div className="max-w-5xl mx-auto px-6">
-        <div className="text-center mb-12">
-          <p className="text-teal-700 font-semibold mb-2">
-            BOOK YOUR SERVICE
-          </p>
-
-          <h2 className="text-3xl md:text-4xl font-bold text-slate-800">
-            Request Healthcare Support
-          </h2>
-
-          <p className="text-slate-600 mt-4 max-w-2xl mx-auto">
-            Complete the form below to submit your booking request.
-            Our team will contact you to discuss availability and details.
-          </p>
-        </div>
+        <SectionHeading
+          eyebrow="BOOK YOUR SERVICE"
+          title="Request Healthcare Support"
+          description="Complete the form below to submit your booking request. Our team will contact you to discuss availability and details."
+        />
 
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-10">
           <form onSubmit={onBookingSubmit} className="space-y-7">
@@ -348,19 +342,17 @@ function BookingSection({
 
             {/* SUBMIT BUTTON */}
             <div className="pt-2">
-              <button
+              <Button
                 type="submit"
-                disabled={
-                  bookingLoading ||
-                  loading ||
-                  services.length === 0
-                }
-                className="w-full bg-teal-700 text-white font-semibold py-4 rounded-lg hover:bg-teal-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                fullWidth
+                size="lg"
+                isLoading={bookingLoading}
+                disabled={loading || services.length === 0}
               >
                 {bookingLoading
                   ? "Submitting Booking..."
                   : "Submit Booking Request"}
-              </button>
+              </Button>
 
               <p className="text-xs text-slate-500 text-center mt-3">
                 Submitting this form sends a booking request. Service

@@ -1,4 +1,7 @@
 
+import Button from "../common/Button";
+import SectionHeading from "../common/SectionHeading";
+
 function ContactSection({
   contactForm,
   contactLoading,
@@ -10,23 +13,15 @@ function ContactSection({
   return (
     <section id="contact" className="bg-teal-50 py-20">
       <div className="max-w-5xl mx-auto px-6">
-        <div className="text-center mb-12">
-          <p className="text-teal-700 font-semibold mb-2">
-            CONTACT OUR TEAM
-          </p>
-
-          <h2 className="text-3xl md:text-4xl font-bold text-slate-800">
-            Need Healthcare Support at Home?
-          </h2>
-
-          <p className="text-slate-600 mt-4 max-w-2xl mx-auto">
-            Have a question or need assistance? Send us your enquiry.
-            Our team will get back to you as soon as possible.
-          </p>
-        </div>
+        <SectionHeading
+          eyebrow="CONTACT OUR TEAM"
+          title="Need Healthcare Support at Home?"
+          description="Have a question or need assistance? Send us your enquiry. Our team will get back to you as soon as possible."
+        />
 
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-10">
           <form onSubmit={onContactSubmit} className="space-y-6">
+
             {/* NAME AND EMAIL */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
@@ -175,13 +170,14 @@ function ContactSection({
             )}
 
             {/* SUBMIT BUTTON */}
-            <button
+            <Button
               type="submit"
-              disabled={contactLoading}
-              className="w-full bg-teal-700 text-white font-semibold py-4 rounded-lg hover:bg-teal-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              fullWidth
+              size="lg"
+              isLoading={contactLoading}
             >
               {contactLoading ? "Sending Message..." : "Send Message"}
-            </button>
+            </Button>
           </form>
         </div>
       </div>
